@@ -1,4 +1,12 @@
-export type TaxMode = 'none' | 'equity_ltcg' | 'equity_stcg' | 'debt_slab' | 'custom'
+export type TaxMode =
+  | 'none'
+  | 'equity_auto'
+  | 'equity_ltcg'
+  | 'equity_stcg'
+  | 'fd_annual'
+  | 'debt_redemption'
+  | 'debt_slab'
+  | 'custom'
 
 export interface LoanInput {
   amount: number
@@ -9,6 +17,8 @@ export interface LoanInput {
   downPaymentPercent?: number
   foreclosureMonth?: number | null
   foreclosurePenaltyPercent?: number
+  initialCapital?: number | null
+  liquidityBuffer?: number
 }
 
 export interface InvestmentInput {
@@ -42,6 +52,7 @@ export interface LoanResult {
   downPayment: number
   loanPrincipal: number
   emi: number
+  effectiveIrrRate: number | null
   totalInterest: number
   processingFee: number
   effectiveFee: number
@@ -100,6 +111,15 @@ export interface MonthlyTimelinePoint {
   sipCorpus: number
 }
 
+export interface LiquidityStatus {
+  enabled: boolean
+  initialCapital: number
+  liquidityBuffer: number
+  cashRemainingAfterPurchase: number
+  breached: boolean
+  shortfall: number
+}
+
 export interface ComparisonResult {
   loan: LoanResult
   investment: InvestmentResult
@@ -108,6 +128,7 @@ export interface ComparisonResult {
   breakEvenReturnRate: number | null
   sipAlternativeValue: number
   sipPreTaxValue: number
+  liquidity: LiquidityStatus
   timeline: TimelinePoint[]
   monthlyTimeline: MonthlyTimelinePoint[]
 }
@@ -130,14 +151,18 @@ function validatePositiveInt(value: number, name: string): void {
 export function getEffectiveTaxRate(
   taxMode: TaxMode = 'none',
   customTaxRate = 0,
+  holdingMonths = 60,
 ): number {
   switch (taxMode) {
     case 'none':
       return 0
+    case 'equity_auto':
     case 'equity_ltcg':
-      return 12.5
+      return holdingMonths <= 12 ? 20 : 12.5
     case 'equity_stcg':
       return 20
+    case 'fd_annual':
+    case 'debt_redemption':
     case 'debt_slab':
       return customTaxRate > 0 ? customTaxRate : 30
     case 'custom':
@@ -145,23 +170,71 @@ export function getEffectiveTaxRate(
   }
 }
 
+function isAnnualTaxMode(taxMode: TaxMode = 'none'): boolean {
+  return taxMode === 'fd_annual' || taxMode === 'debt_slab'
+}
+
 export function computeTaxOnGain(
   gain: number,
   taxMode: TaxMode = 'none',
   customTaxRate = 0,
   ltcgExemption = 0,
+  holdingMonths = 60,
 ): number {
   if (gain <= 0 || taxMode === 'none') return 0
-  const rate = getEffectiveTaxRate(taxMode, customTaxRate) / 100
-  if (taxMode === 'equity_ltcg' && ltcgExemption > 0) {
+  const rate = getEffectiveTaxRate(taxMode, customTaxRate, holdingMonths) / 100
+  if (
+    (taxMode === 'equity_auto' || taxMode === 'equity_ltcg') &&
+    holdingMonths > 12 &&
+    ltcgExemption > 0
+  ) {
     return Math.max(0, gain - ltcgExemption) * rate
   }
   return gain * rate
 }
 
 /**
- * Calculates reducing-balance EMI, total interest, effective fee (with optional 18% GST),
- * optional down payment & early foreclosure, and monthly/yearly amortization breakdowns.
+ * Solves for the annualized IRR (% p.a.) of the loan cash flows,
+ * factoring in upfront fee (+ GST) and any early foreclosure payoff + penalty.
+ */
+function calculateLoanIrr(
+  loanPrincipal: number,
+  effectiveFee: number,
+  monthlyOutflows: number[],
+): number | null {
+  if (loanPrincipal <= 0) return null
+  const netDisbursed = loanPrincipal - effectiveFee
+  if (netDisbursed <= 0) return null
+
+  const npvAtMonthlyRate = (r: number): number => {
+    let npv = netDisbursed
+    for (let t = 0; t < monthlyOutflows.length; t++) {
+      if (monthlyOutflows[t] > 0) {
+        npv -= monthlyOutflows[t] / Math.pow(1 + r, t + 1)
+      }
+    }
+    return npv
+  }
+
+  let low = 0
+  let high = 0.2 // up to 240% p.a.
+  if (npvAtMonthlyRate(low) >= 0) return 0
+
+  for (let i = 0; i < 48; i++) {
+    const mid = (low + high) / 2
+    if (npvAtMonthlyRate(mid) < 0) {
+      low = mid
+    } else {
+      high = mid
+    }
+  }
+
+  return ((low + high) / 2) * 12 * 100
+}
+
+/**
+ * Calculates reducing-balance EMI, effective IRR (incl. fees/GST/foreclosure),
+ * optional down payment & early foreclosure, and monthly/yearly breakdowns.
  */
 export function calculateLoan(input: LoanInput): LoanResult {
   validateNonNegative(input.amount, 'Loan amount')
@@ -202,6 +275,7 @@ export function calculateLoan(input: LoanInput): LoanResult {
   const activeMonths = foreclosureMonth ?? tenureMonths
   const monthlyBreakdown: LoanMonthlyPoint[] = []
   const yearlyBreakdown: LoanYearlyPoint[] = []
+  const monthlyOutflowsForIrr: number[] = []
 
   let balance = loanPrincipal
   let cumulativeOutflow = effectiveFee
@@ -214,12 +288,14 @@ export function calculateLoan(input: LoanInput): LoanResult {
     let emiPaid = 0
     let principalForMonth = 0
     let interestForMonth = 0
+    let outflowThisMonth = 0
 
     if (month <= activeMonths && balance > 0) {
       interestForMonth = monthlyRate === 0 ? 0 : balance * monthlyRate
       principalForMonth = Math.min(balance, emi - interestForMonth)
       balance = Math.max(0, balance - principalForMonth)
       emiPaid = emi
+      outflowThisMonth = emi
       cumulativeOutflow += emi
       totalInterest += interestForMonth
 
@@ -229,11 +305,13 @@ export function calculateLoan(input: LoanInput): LoanResult {
           (foreclosurePenaltyPercent / 100) *
           (feeGstEnabled ? GST_MULTIPLIER : 1)
         principalForMonth += balance
+        outflowThisMonth += balance + foreclosurePenalty
         cumulativeOutflow += balance + foreclosurePenalty
         balance = 0
       }
     }
 
+    monthlyOutflowsForIrr.push(outflowThisMonth)
     yearPrincipal += principalForMonth
     yearInterest += interestForMonth
 
@@ -261,12 +339,18 @@ export function calculateLoan(input: LoanInput): LoanResult {
 
   const totalCost = totalInterest + effectiveFee + foreclosurePenalty
   const totalPayment = loanPrincipal + totalCost
+  const effectiveIrrRate = calculateLoanIrr(
+    loanPrincipal,
+    effectiveFee,
+    monthlyOutflowsForIrr,
+  )
 
   return {
     carPrice,
     downPayment,
     loanPrincipal,
     emi,
+    effectiveIrrRate,
     totalInterest,
     processingFee,
     effectiveFee,
@@ -281,7 +365,7 @@ export function calculateLoan(input: LoanInput): LoanResult {
 
 /**
  * Calculates lump-sum investment future value with monthly compounding,
- * optional tax drag, and monthly/yearly corpus breakdowns.
+ * supporting both annual-tax compounding (FDs) and redemption-tax (Equity/Debt MFs).
  */
 export function calculateInvestment(input: InvestmentInput): InvestmentResult {
   validateNonNegative(input.amount, 'Investment amount')
@@ -297,6 +381,10 @@ export function calculateInvestment(input: InvestmentInput): InvestmentResult {
     ltcgExemption = 0,
   } = input
   const monthlyRate = returnRate / (12 * 100)
+  const annualTax = isAnnualTaxMode(taxMode)
+  const effectiveRatePct = getEffectiveTaxRate(taxMode, taxRate, tenureMonths)
+  const postTaxMonthlyRate =
+    (returnRate * (1 - effectiveRatePct / 100)) / (12 * 100)
 
   const monthlyBreakdown: InvestmentMonthlyPoint[] = []
   const yearlyBreakdown: InvestmentYearlyPoint[] = []
@@ -309,9 +397,22 @@ export function calculateInvestment(input: InvestmentInput): InvestmentResult {
           ? principal
           : principal * Math.pow(1 + monthlyRate, month)
     const gain = corpus - principal
-    const tax = computeTaxOnGain(gain, taxMode, taxRate, ltcgExemption)
-    const postTaxGain = gain - tax
-    const postTaxCorpus = principal + postTaxGain
+
+    let postTaxCorpus: number
+    let postTaxGain: number
+    if (annualTax) {
+      postTaxCorpus =
+        principal === 0
+          ? 0
+          : postTaxMonthlyRate === 0
+            ? principal
+            : principal * Math.pow(1 + postTaxMonthlyRate, month)
+      postTaxGain = postTaxCorpus - principal
+    } else {
+      const tax = computeTaxOnGain(gain, taxMode, taxRate, ltcgExemption, month)
+      postTaxGain = gain - tax
+      postTaxCorpus = principal + postTaxGain
+    }
 
     monthlyBreakdown.push({
       month,
@@ -337,7 +438,7 @@ export function calculateInvestment(input: InvestmentInput): InvestmentResult {
   const totalGain = last.gain
   const postTaxGain = last.postTaxGain
   const postTaxFutureValue = last.postTaxCorpus
-  const taxAmount = totalGain - postTaxGain
+  const taxAmount = Math.max(0, totalGain - postTaxGain)
 
   return {
     futureValue,
@@ -356,8 +457,13 @@ interface SipState {
   postTaxCorpus: number
 }
 
-function buildSipTimeline(
+/**
+ * Builds Path A (Cash Purchase + Invest Avoided Upfront Fee + Invest Saved Monthly EMI)
+ * under pure cash-flow parity.
+ */
+function buildPathATimeline(
   loan: LoanResult,
+  initialCorpusA: number,
   annualReturnRate: number,
   horizonMonths: number,
   taxMode: TaxMode,
@@ -365,40 +471,57 @@ function buildSipTimeline(
   ltcgExemption: number,
 ): SipState[] {
   const monthlyRate = annualReturnRate / (12 * 100)
-  const states: SipState[] = []
+  const annualTax = isAnnualTaxMode(taxMode)
+  const effectiveRatePct = getEffectiveTaxRate(taxMode, taxRate, horizonMonths)
+  const postTaxMonthlyRate =
+    (annualReturnRate * (1 - effectiveRatePct / 100)) / (12 * 100)
 
-  let contributed = 0
-  let preTaxCorpus = 0
+  const states: SipState[] = []
+  let contributed = initialCorpusA
+  let preTaxCorpus = initialCorpusA
+  let annualTaxCorpus = initialCorpusA
 
   for (let month = 1; month <= horizonMonths; month++) {
     if (monthlyRate > 0) {
       preTaxCorpus *= 1 + monthlyRate
     }
+    if (annualTax && postTaxMonthlyRate > 0) {
+      annualTaxCorpus *= 1 + postTaxMonthlyRate
+    }
 
     const loanPoint = loan.monthlyBreakdown[month - 1]
     const cashOutflowThisMonth = loanPoint ? loanPoint.emiPaid : 0
 
-    // Include foreclosure principal payoff if loan closed early
     let extraPrincipalPayoff = 0
     if (
       loanPoint &&
       loan.activeMonths < loan.monthlyBreakdown.length &&
       month === loan.activeMonths
     ) {
-      const interestPlusEmi = loanPoint.emiPaid
       const prevOutflow =
-        month > 1 ? loan.monthlyBreakdown[month - 2].cumulativeOutflow : loan.effectiveFee
+        month > 1
+          ? loan.monthlyBreakdown[month - 2].cumulativeOutflow
+          : loan.effectiveFee
       const actualOutflowThisMonth = loanPoint.cumulativeOutflow - prevOutflow
-      extraPrincipalPayoff = Math.max(0, actualOutflowThisMonth - interestPlusEmi)
+      extraPrincipalPayoff = Math.max(
+        0,
+        actualOutflowThisMonth - loanPoint.emiPaid,
+      )
     }
 
     const savedThisMonth = cashOutflowThisMonth + extraPrincipalPayoff
     contributed += savedThisMonth
     preTaxCorpus += savedThisMonth
+    annualTaxCorpus += savedThisMonth
 
-    const gain = Math.max(0, preTaxCorpus - contributed)
-    const tax = computeTaxOnGain(gain, taxMode, taxRate, ltcgExemption)
-    const postTaxCorpus = contributed + (gain - tax)
+    let postTaxCorpus: number
+    if (annualTax) {
+      postTaxCorpus = annualTaxCorpus
+    } else {
+      const gain = Math.max(0, preTaxCorpus - contributed)
+      const tax = computeTaxOnGain(gain, taxMode, taxRate, ltcgExemption, month)
+      postTaxCorpus = contributed + (gain - tax)
+    }
 
     states.push({
       contributed,
@@ -410,17 +533,20 @@ function buildSipTimeline(
   return states
 }
 
-function computeNetAdvantage(
+function getPathAInitialCorpus(
   loan: LoanResult,
-  investment: InvestmentResult,
-  sipStates: SipState[],
+  investmentAmount: number,
 ): number {
-  const finalSip = sipStates[sipStates.length - 1]
-  // True cash-flow comparison:
-  // Loan + Invest ends with Post-Tax Lump-Sum Corpus minus Effective Fee paid upfront.
-  // Pay Cash + Invest Saved EMI ends with Post-Tax Saved-EMI SIP Corpus.
-  // (When carPrice > loanPrincipal, downPayment is identical in both options.)
-  return investment.postTaxFutureValue - finalSip.postTaxCorpus - loan.effectiveFee
+  // Under W0 parity: Path A keeps the avoided upfront fee (plus any extra capital above loanPrincipal)
+  return Math.max(0, loan.effectiveFee + (investmentAmount - loan.loanPrincipal))
+}
+
+function computeNetAdvantage(
+  investment: InvestmentResult,
+  pathAStates: SipState[],
+): number {
+  const finalPathA = pathAStates[pathAStates.length - 1]
+  return investment.postTaxFutureValue - finalPathA.postTaxCorpus
 }
 
 /**
@@ -429,6 +555,7 @@ function computeNetAdvantage(
 function calculateBreakEvenReturnRate(
   loan: LoanResult,
   investmentInput: InvestmentInput,
+  initialCorpusA: number,
   horizonMonths: number,
 ): number | null {
   if (investmentInput.amount <= 0 || investmentInput.tenureMonths <= 0) {
@@ -441,15 +568,16 @@ function calculateBreakEvenReturnRate(
 
   const evaluateAtRate = (rate: number): number => {
     const inv = calculateInvestment({ ...investmentInput, returnRate: rate })
-    const sip = buildSipTimeline(
+    const pathA = buildPathATimeline(
       loan,
+      initialCorpusA,
       rate,
       horizonMonths,
       taxMode,
       taxRate,
       ltcgExemption,
     )
-    return computeNetAdvantage(loan, inv, sip)
+    return computeNetAdvantage(inv, pathA)
   }
 
   let low = 0
@@ -457,7 +585,7 @@ function calculateBreakEvenReturnRate(
   if (evaluateAtRate(low) >= 0) return 0
   if (evaluateAtRate(high) < 0) return null
 
-  for (let i = 0; i < 48; i++) {
+  for (let i = 0; i < 50; i++) {
     const mid = (low + high) / 2
     if (evaluateAtRate(mid) < 0) {
       low = mid
@@ -470,8 +598,9 @@ function calculateBreakEvenReturnRate(
 }
 
 /**
- * Compares "Take Loan + Invest Cash" against "Pay Cash Upfront + Invest Saved EMI",
- * factoring in post-tax returns, fee GST, down payment, and optional early foreclosure.
+ * Compares Path B ("Take Loan + Invest Retained Capital") against
+ * Path A ("Pay Cash Outright + Invest Saved EMI & Avoided Fee")
+ * under exact cash-flow parity.
  */
 export function compareOptions(
   loanInput: LoanInput,
@@ -484,9 +613,11 @@ export function compareOptions(
   const taxRate = investmentInput.taxRate ?? 0
   const ltcgExemption = investmentInput.ltcgExemption ?? 0
   const horizonMonths = Math.max(loanInput.tenureMonths, investmentInput.tenureMonths)
+  const initialCorpusA = getPathAInitialCorpus(loan, investmentInput.amount)
 
-  const sipStates = buildSipTimeline(
+  const pathAStates = buildPathATimeline(
     loan,
+    initialCorpusA,
     investmentInput.returnRate,
     horizonMonths,
     taxMode,
@@ -494,7 +625,7 @@ export function compareOptions(
     ltcgExemption,
   )
 
-  const netProfit = computeNetAdvantage(loan, investment, sipStates)
+  const netProfit = computeNetAdvantage(investment, pathAStates)
   let winner: ComparisonWinner = 'break_even'
   if (netProfit > BREAK_EVEN_EPSILON) {
     winner = 'loan_invest'
@@ -505,12 +636,32 @@ export function compareOptions(
   const breakEvenReturnRate = calculateBreakEvenReturnRate(
     loan,
     investmentInput,
+    initialCorpusA,
     horizonMonths,
   )
 
-  const finalSip = sipStates[sipStates.length - 1]
-  const sipAlternativeValue = finalSip.postTaxCorpus
-  const sipPreTaxValue = finalSip.preTaxCorpus
+  const finalPathA = pathAStates[pathAStates.length - 1]
+  const sipAlternativeValue = finalPathA.postTaxCorpus
+  const sipPreTaxValue = finalPathA.preTaxCorpus
+
+  const rawBuffer = Math.max(0, loanInput.liquidityBuffer ?? 0)
+  const rawW0 = loanInput.initialCapital ?? null
+  const liquidityEnabled = rawW0 !== null && rawW0 > 0 && rawBuffer > 0
+  const initialCapital = rawW0 ?? loan.carPrice + loan.effectiveFee
+  const cashRemainingAfterPurchase = initialCapital - loan.carPrice
+  const breached = liquidityEnabled && cashRemainingAfterPurchase < rawBuffer
+  const shortfall = breached
+    ? Math.max(0, rawBuffer - cashRemainingAfterPurchase)
+    : 0
+
+  const liquidity: LiquidityStatus = {
+    enabled: liquidityEnabled,
+    initialCapital,
+    liquidityBuffer: rawBuffer,
+    cashRemainingAfterPurchase,
+    breached,
+    shortfall,
+  }
 
   const monthlyTimeline: MonthlyTimelinePoint[] = []
   const timeline: TimelinePoint[] = []
@@ -524,14 +675,11 @@ export function compareOptions(
     const loanPoint =
       loan.monthlyBreakdown[month - 1] ??
       loan.monthlyBreakdown[loan.monthlyBreakdown.length - 1]
-    const sipPoint = sipStates[month - 1]
+    const pathAPoint = pathAStates[month - 1]
 
     if (month <= loan.monthlyBreakdown.length) {
       cumulativeLoanInterestAndFee += loan.monthlyBreakdown[month - 1].interestPaid
-      if (
-        loan.foreclosurePenalty > 0 &&
-        month === loan.activeMonths
-      ) {
+      if (loan.foreclosurePenalty > 0 && month === loan.activeMonths) {
         cumulativeLoanInterestAndFee += loan.foreclosurePenalty
       }
     }
@@ -543,7 +691,7 @@ export function compareOptions(
       investmentGain: invPoint.postTaxGain,
       loanCostToDate: cumulativeLoanInterestAndFee,
       remainingLoanBalance: loanPoint.remainingBalance,
-      sipCorpus: sipPoint.postTaxCorpus,
+      sipCorpus: pathAPoint.postTaxCorpus,
     })
 
     if (month % 12 === 0 || month === horizonMonths) {
@@ -553,7 +701,7 @@ export function compareOptions(
         cumulativeLoanOutflow: loanPoint.cumulativeOutflow,
         investmentGain: invPoint.postTaxGain,
         loanCostToDate: cumulativeLoanInterestAndFee,
-        sipCorpus: sipPoint.postTaxCorpus,
+        sipCorpus: pathAPoint.postTaxCorpus,
       })
     }
   }
@@ -566,6 +714,7 @@ export function compareOptions(
     breakEvenReturnRate,
     sipAlternativeValue,
     sipPreTaxValue,
+    liquidity,
     timeline,
     monthlyTimeline,
   }

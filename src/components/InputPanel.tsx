@@ -36,10 +36,10 @@ interface InputPanelProps {
 type TenureUnit = 'years' | 'months'
 
 const RETURN_PRESETS = [
-  { label: 'FD 7%', rate: 7, taxMode: 'debt_slab' as TaxMode, taxRate: 30 },
-  { label: 'Debt 9%', rate: 9, taxMode: 'debt_slab' as TaxMode, taxRate: 30 },
-  { label: 'Mutual Fund 12%', rate: 12, taxMode: 'equity_ltcg' as TaxMode, taxRate: 12.5 },
-  { label: 'Stocks 15%', rate: 15, taxMode: 'equity_ltcg' as TaxMode, taxRate: 12.5 },
+  { label: 'FD 7%', rate: 7, taxMode: 'fd_annual' as TaxMode, taxRate: 30 },
+  { label: 'Debt 9%', rate: 9, taxMode: 'debt_redemption' as TaxMode, taxRate: 30 },
+  { label: 'Mutual Fund 12%', rate: 12, taxMode: 'equity_auto' as TaxMode, taxRate: 12.5 },
+  { label: 'Stocks 15%', rate: 15, taxMode: 'equity_auto' as TaxMode, taxRate: 12.5 },
 ] as const
 
 interface NumericFieldProps {
@@ -342,6 +342,7 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
   const effectiveFee =
     scenario.loan.processingFee * (scenario.loan.feeGstEnabled ? 1.18 : 1)
   const foreclosureActive = scenario.loan.foreclosureMonth !== null
+  const liquidityActive = scenario.loan.initialCapital !== null
 
   return (
     <section aria-label="Calculator parameters" className="space-y-4">
@@ -351,8 +352,8 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
             Scenario Parameters
           </h2>
           <p className="text-xs text-muted-foreground sm:text-sm">
-            Configure your car loan, down payment, fees, and post-tax investment
-            assumptions.
+            Configure any purchase price, loan terms, fees, liquidity buffer,
+            and post-tax returns.
           </p>
         </div>
 
@@ -390,9 +391,11 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                   <Landmark className="size-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-base">Car Loan Details</CardTitle>
+                  <CardTitle className="text-base">
+                    Purchase &amp; Loan Details
+                  </CardTitle>
                   <CardDescription className="text-xs">
-                    Reducing-balance EMI, down payment, and fee GST.
+                    Reducing-balance EMI, down payment, fee GST, and guardrails.
                   </CardDescription>
                 </div>
               </div>
@@ -420,7 +423,7 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
             <div className="grid gap-4 sm:grid-cols-2">
               <NumericField
                 id={`${uid}-loan-amount`}
-                label="Car Price"
+                label="Purchase Price"
                 value={scenario.loan.amount}
                 prefix={symbol}
                 commaCurrency={scenario.currency}
@@ -533,6 +536,56 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                   </div>
                 )}
               </div>
+            </div>
+
+            <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <Label
+                  htmlFor={`${uid}-liquidity-toggle`}
+                  className="cursor-pointer text-xs font-medium"
+                >
+                  Liquidity Buffer Guardrail (W₀ &amp; B_min)
+                </Label>
+                <Switch
+                  id={`${uid}-liquidity-toggle`}
+                  size="sm"
+                  checked={liquidityActive}
+                  onCheckedChange={(checked) =>
+                    updateLoan({
+                      initialCapital: checked
+                        ? Math.round(scenario.loan.amount * 1.2)
+                        : null,
+                      liquidityBuffer: checked
+                        ? Math.round(scenario.loan.amount * 0.3)
+                        : 0,
+                    })
+                  }
+                />
+              </div>
+              {liquidityActive && (
+                <div className="grid gap-3 pt-1 sm:grid-cols-2">
+                  <NumericField
+                    id={`${uid}-initial-capital`}
+                    label="Available Capital (W₀)"
+                    value={scenario.loan.initialCapital ?? scenario.loan.amount}
+                    prefix={symbol}
+                    commaCurrency={scenario.currency}
+                    onCommit={(initialCapital) =>
+                      updateLoan({ initialCapital })
+                    }
+                  />
+                  <NumericField
+                    id={`${uid}-liquidity-buffer`}
+                    label="Min. Safety Buffer"
+                    value={scenario.loan.liquidityBuffer}
+                    prefix={symbol}
+                    commaCurrency={scenario.currency}
+                    onCommit={(liquidityBuffer) =>
+                      updateLoan({ liquidityBuffer })
+                    }
+                  />
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -671,11 +724,13 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                     const defaultRate =
                       taxMode === 'none'
                         ? 0
-                        : taxMode === 'equity_ltcg'
+                        : taxMode === 'equity_auto' || taxMode === 'equity_ltcg'
                           ? 12.5
                           : taxMode === 'equity_stcg'
                             ? 20
-                            : taxMode === 'debt_slab'
+                            : taxMode === 'fd_annual' ||
+                                taxMode === 'debt_redemption' ||
+                                taxMode === 'debt_slab'
                               ? 30
                               : scenario.investment.taxRate
                     updateInvestment({ taxMode, taxRate: defaultRate })
@@ -686,21 +741,26 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">No Tax (0%)</SelectItem>
-                    <SelectItem value="equity_ltcg">
-                      Equity LTCG (12.5%)
+                    <SelectItem value="equity_auto">
+                      Equity / MF (Auto STCG/LTCG)
                     </SelectItem>
                     <SelectItem value="equity_stcg">
                       Equity STCG (20%)
                     </SelectItem>
-                    <SelectItem value="debt_slab">
-                      FD / Debt Slab (30%)
+                    <SelectItem value="fd_annual">
+                      FD (Annual Tax Drag)
+                    </SelectItem>
+                    <SelectItem value="debt_redemption">
+                      Debt MF (Redemption Tax)
                     </SelectItem>
                     <SelectItem value="custom">Custom Tax Rate</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
-              {(scenario.investment.taxMode === 'debt_slab' ||
+              {(scenario.investment.taxMode === 'fd_annual' ||
+                scenario.investment.taxMode === 'debt_redemption' ||
+                scenario.investment.taxMode === 'debt_slab' ||
                 scenario.investment.taxMode === 'custom') && (
                 <NumericField
                   id={`${uid}-tax-rate`}
@@ -712,10 +772,11 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                 />
               )}
 
-              {scenario.investment.taxMode === 'equity_ltcg' && (
+              {(scenario.investment.taxMode === 'equity_auto' ||
+                scenario.investment.taxMode === 'equity_ltcg') && (
                 <NumericField
                   id={`${uid}-ltcg-exemption`}
-                  label="LTCG Exemption"
+                  label="LTCG Exemption (>12m)"
                   value={scenario.investment.ltcgExemption}
                   prefix={symbol}
                   commaCurrency={scenario.currency}

@@ -7,8 +7,11 @@ export type CurrencyCode = (typeof SUPPORTED_CURRENCIES)[number]
 
 export const SUPPORTED_TAX_MODES: readonly TaxMode[] = [
   'none',
+  'equity_auto',
   'equity_ltcg',
   'equity_stcg',
+  'fd_annual',
+  'debt_redemption',
   'debt_slab',
   'custom',
 ] as const
@@ -32,12 +35,14 @@ export const DEFAULT_SCENARIO: ScenarioData = {
     downPaymentPercent: 0,
     foreclosureMonth: null,
     foreclosurePenaltyPercent: 0,
+    initialCapital: null,
+    liquidityBuffer: 0,
   },
   investment: {
     amount: 1_000_000,
     tenureMonths: 60,
     returnRate: 12.0,
-    taxMode: 'equity_ltcg',
+    taxMode: 'equity_auto',
     taxRate: 12.5,
     ltcgExemption: 125_000,
   },
@@ -212,6 +217,28 @@ export function parseScenarioJson(rawText: string): ParseScenarioResult {
   )
   if (!foreclosurePenaltyPercent.ok) return foreclosurePenaltyPercent
 
+  let initialCapital: number | null = null
+  if (
+    parsed.loan.initialCapital !== undefined &&
+    parsed.loan.initialCapital !== null
+  ) {
+    const ic = readNonNegativeNumber(
+      parsed.loan,
+      'initialCapital',
+      'loan.initialCapital',
+    )
+    if (!ic.ok) return ic
+    initialCapital = ic.value
+  }
+
+  const liquidityBuffer = readOptionalNonNegativeNumber(
+    parsed.loan,
+    'liquidityBuffer',
+    'loan.liquidityBuffer',
+    0,
+  )
+  if (!liquidityBuffer.ok) return liquidityBuffer
+
   const invAmount = readNonNegativeNumber(
     parsed.investment,
     'amount',
@@ -279,6 +306,8 @@ export function parseScenarioJson(rawText: string): ParseScenarioResult {
         downPaymentPercent: Math.min(80, downPaymentPercent.value),
         foreclosureMonth,
         foreclosurePenaltyPercent: foreclosurePenaltyPercent.value,
+        initialCapital,
+        liquidityBuffer: liquidityBuffer.value,
       },
       investment: {
         amount: invAmount.value,

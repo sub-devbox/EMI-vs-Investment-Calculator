@@ -1,4 +1,10 @@
-import { ArrowDownRight, ArrowUpRight, Info, Scale } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowDownRight,
+  ArrowUpRight,
+  Info,
+  Scale,
+} from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import {
   Card,
@@ -29,6 +35,7 @@ export function ResultsSummary({ result, currency }: ResultsSummaryProps) {
     winner,
     breakEvenReturnRate,
     sipAlternativeValue,
+    liquidity,
   } = result
 
   const absNet = formatCurrency(Math.abs(netProfit), currency)
@@ -72,14 +79,24 @@ export function ResultsSummary({ result, currency }: ResultsSummaryProps) {
             <Badge variant="outline" className={verdictConfig.badgeClass}>
               {verdictConfig.badge}
             </Badge>
-            {breakEvenReturnRate !== null && (
-              <span className="text-xs text-muted-foreground tabular-nums">
-                Post-tax break-even return:{' '}
-                <strong className="font-medium text-foreground">
-                  {breakEvenReturnRate.toFixed(2)}% p.a.
-                </strong>
-              </span>
-            )}
+            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground tabular-nums">
+              {loan.effectiveIrrRate !== null && (
+                <span>
+                  Effective loan IRR:{' '}
+                  <strong className="font-medium text-foreground">
+                    {loan.effectiveIrrRate.toFixed(2)}% p.a.
+                  </strong>
+                </span>
+              )}
+              {breakEvenReturnRate !== null && (
+                <span>
+                  Post-tax break-even:{' '}
+                  <strong className="font-medium text-foreground">
+                    {breakEvenReturnRate.toFixed(2)}% p.a.
+                  </strong>
+                </span>
+              )}
+            </div>
           </div>
           <CardTitle className="flex items-center gap-2 pt-1 text-xl sm:text-2xl">
             {verdictConfig.icon}
@@ -101,14 +118,43 @@ export function ResultsSummary({ result, currency }: ResultsSummaryProps) {
                 <Info className="size-3.5" />
               </TooltipTrigger>
               <TooltipContent className="max-w-xs">
-                Net Advantage compares your Post-Tax Lump-Sum Corpus (minus
-                effective fees) against the Post-Tax Corpus from paying cash and
-                investing the saved monthly EMI as a SIP.
+                Compares Path B (Loan + Post-Tax Lump-Sum Corpus) against Path A
+                (Cash Purchase + Post-Tax Saved-EMI SIP &amp; Avoided Upfront Fee)
+                under exact cash-flow parity.
               </TooltipContent>
             </Tooltip>
           </CardDescription>
         </CardHeader>
       </Card>
+
+      {liquidity.breached && (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div>
+            <p className="font-semibold">
+              Liquidity Breach in Cash Path (Path A)
+            </p>
+            <p className="text-xs opacity-90">
+              Paying cash upfront leaves{' '}
+              <strong className="tabular-nums">
+                {formatCurrency(liquidity.cashRemainingAfterPurchase, currency)}
+              </strong>{' '}
+              in reserves—short of your{' '}
+              <strong className="tabular-nums">
+                {formatCurrency(liquidity.liquidityBuffer, currency)}
+              </strong>{' '}
+              safety buffer by{' '}
+              <strong className="tabular-nums">
+                {formatCurrency(liquidity.shortfall, currency)}
+              </strong>
+              .
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
@@ -170,7 +216,7 @@ export function ResultsSummary({ result, currency }: ResultsSummaryProps) {
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            Post-Tax Lump Sum − Saved EMI SIP − Fee
+            Post-Tax Path B (Loan) − Path A (Cash)
           </CardContent>
         </Card>
       </div>

@@ -14,16 +14,26 @@ function formatPdfCurrency(amount: number, currency: CurrencyCode): string {
   return `${sign}${prefix}${absFormatted}`
 }
 
-function formatTaxLabel(taxMode: TaxMode, taxRate: number): string {
+function formatTaxLabel(
+  taxMode: TaxMode,
+  taxRate: number,
+  holdingMonths: number,
+): string {
   switch (taxMode) {
     case 'none':
       return 'No Tax (0%)'
+    case 'equity_auto':
     case 'equity_ltcg':
-      return 'Equity LTCG (12.5%)'
+      return holdingMonths <= 12
+        ? 'Equity STCG (20%)'
+        : 'Equity LTCG (12.5%)'
     case 'equity_stcg':
       return 'Equity STCG (20%)'
+    case 'fd_annual':
     case 'debt_slab':
-      return `FD / Debt Slab (${getEffectiveTaxRate(taxMode, taxRate)}%)`
+      return `FD Annual Tax (${getEffectiveTaxRate(taxMode, taxRate)}%)`
+    case 'debt_redemption':
+      return `Debt MF Redemption (${getEffectiveTaxRate(taxMode, taxRate)}%)`
     case 'custom':
       return `Custom (${taxRate}%)`
   }
@@ -60,13 +70,17 @@ export async function exportPdfReport(
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(16)
   doc.setTextColor(17, 24, 39)
-  doc.text('Car Cash vs. Loan & Investment Report', 14, y)
+  doc.text('Cash vs. Loan & Investment Report', 14, y)
 
   y += 6
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(107, 114, 128)
-  const taxSummary = formatTaxLabel(invInput.taxMode, invInput.taxRate)
+  const taxSummary = formatTaxLabel(
+    invInput.taxMode,
+    invInput.taxRate,
+    invInput.tenureMonths,
+  )
   doc.text(
     `Generated on ${new Date().toLocaleDateString()} | Currency: ${currency} | Tax: ${taxSummary}`,
     14,
@@ -109,15 +123,33 @@ export async function exportPdfReport(
   doc.setTextColor(55, 65, 81)
   const breakEvenLabel =
     breakEvenReturnRate !== null
-      ? `Post-tax break-even return: ${breakEvenReturnRate.toFixed(2)}% p.a.`
-      : 'Post-tax break-even return: N/A'
+      ? `Post-tax break-even: ${breakEvenReturnRate.toFixed(2)}% p.a.`
+      : 'Post-tax break-even: N/A'
+  const irrLabel =
+    loan.effectiveIrrRate !== null
+      ? `Loan IRR: ${loan.effectiveIrrRate.toFixed(2)}%`
+      : 'Loan IRR: N/A'
   doc.text(
-    `${breakEvenLabel}  |  Cash + Saved EMI SIP (Post-Tax): ${formatPdfCurrency(sipAlternativeValue, currency)}`,
+    `${breakEvenLabel}  |  ${irrLabel}  |  Path A SIP: ${formatPdfCurrency(sipAlternativeValue, currency)}`,
     18,
     y + 12.5,
   )
 
   y += 22
+
+  if (result.liquidity.breached) {
+    doc.setFillColor(254, 243, 199)
+    doc.roundedRect(14, y, pageWidth - 28, 10, 2, 2, 'F')
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8.5)
+    doc.setTextColor(146, 64, 14)
+    doc.text(
+      `Liquidity Breach in Path A: Cash reserve drops to ${formatPdfCurrency(result.liquidity.cashRemainingAfterPurchase, currency)} (short by ${formatPdfCurrency(result.liquidity.shortfall, currency)}).`,
+      18,
+      y + 6.5,
+    )
+    y += 14
+  }
 
   const feeLabel = loanInput.feeGstEnabled
     ? `${formatPdfCurrency(loan.effectiveFee, currency)} (incl. 18% GST)`
@@ -135,7 +167,7 @@ export async function exportPdfReport(
     head: [['Input Parameters', 'Value', 'Key Financial Metrics', 'Value']],
     body: [
       [
-        'Car Price / Down Payment',
+        'Purchase Price / Down Pmt',
         `${formatPdfCurrency(loan.carPrice, currency)} (${loanInput.downPaymentPercent}%)`,
         'Monthly EMI',
         formatPdfCurrency(loan.emi, currency),

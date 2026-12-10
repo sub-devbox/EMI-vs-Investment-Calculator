@@ -125,11 +125,11 @@ describe('compareOptions', () => {
 
     expect(result.winner).toBe('loan_invest')
     expect(result.netProfit).toBeCloseTo(
-      result.investment.postTaxFutureValue -
-        result.sipAlternativeValue -
-        result.loan.effectiveFee,
+      result.investment.postTaxFutureValue - result.sipAlternativeValue,
       2,
     )
+    expect(result.loan.effectiveIrrRate).not.toBeNull()
+    expect(result.loan.effectiveIrrRate!).toBeGreaterThan(9)
     expect(result.breakEvenReturnRate).not.toBeNull()
     expect(result.breakEvenReturnRate!).toBeGreaterThan(9)
     expect(result.sipAlternativeValue).toBeGreaterThan(0)
@@ -137,7 +137,14 @@ describe('compareOptions', () => {
   })
 
   it('never reports a profit when investment return equals loan interest rate', () => {
-    const result = compareOptions(
+    const zeroFee = compareOptions(
+      { amount: 100_000, tenureMonths: 60, interestRate: 9, processingFee: 0 },
+      { amount: 100_000, tenureMonths: 60, returnRate: 9 },
+    )
+    expect(zeroFee.winner).toBe('break_even')
+    expect(zeroFee.netProfit).toBeCloseTo(0, 2)
+
+    const withFee = compareOptions(
       {
         amount: 100_000,
         tenureMonths: 60,
@@ -148,9 +155,60 @@ describe('compareOptions', () => {
       { amount: 100_000, tenureMonths: 60, returnRate: 9 },
     )
 
-    // 9% == 9%: lump sum == SIP, so net advantage is negative by effective fee (5000 * 1.18 = 5900)
-    expect(result.winner).toBe('cash')
-    expect(result.netProfit).toBeCloseTo(-5_900, 1)
+    // 9% == 9%: Path A compounds avoided fee (5900) at 9% for 60m
+    const expectedFeeFv = 5_900 * Math.pow(1 + 0.09 / 12, 60)
+    expect(withFee.winner).toBe('cash')
+    expect(withFee.netProfit).toBeCloseTo(-expectedFeeFv, 1)
+  })
+
+  it('models FD annual tax drag vs debt redemption tax and equity STCG/LTCG', () => {
+    const fdAnnual = calculateInvestment({
+      amount: 1_000_000,
+      tenureMonths: 60,
+      returnRate: 10,
+      taxMode: 'fd_annual',
+      taxRate: 30,
+    })
+    const debtRedemption = calculateInvestment({
+      amount: 1_000_000,
+      tenureMonths: 60,
+      returnRate: 10,
+      taxMode: 'debt_redemption',
+      taxRate: 30,
+    })
+    // Annual tax drag reduces compounding compared to redemption tax
+    expect(fdAnnual.postTaxFutureValue).toBeLessThan(
+      debtRedemption.postTaxFutureValue,
+    )
+
+    const equityShort = calculateInvestment({
+      amount: 1_000_000,
+      tenureMonths: 12,
+      returnRate: 12,
+      taxMode: 'equity_auto',
+      ltcgExemption: 125_000,
+    })
+    // <= 12m uses 20% STCG with no LTCG exemption
+    expect(equityShort.taxAmount).toBeCloseTo(equityShort.totalGain * 0.2, 2)
+  })
+
+  it('flags liquidity breach in Path A when cash purchase violates safety buffer', () => {
+    const result = compareOptions(
+      {
+        amount: 1_000_000,
+        tenureMonths: 60,
+        interestRate: 9,
+        processingFee: 5_000,
+        initialCapital: 1_100_000,
+        liquidityBuffer: 300_000,
+      },
+      { amount: 1_000_000, tenureMonths: 60, returnRate: 12 },
+    )
+
+    expect(result.liquidity.enabled).toBe(true)
+    expect(result.liquidity.cashRemainingAfterPurchase).toBe(100_000)
+    expect(result.liquidity.breached).toBe(true)
+    expect(result.liquidity.shortfall).toBe(200_000)
   })
 
   it('applies tax drag and increases break-even return rate', () => {

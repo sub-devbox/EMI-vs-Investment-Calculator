@@ -30,11 +30,11 @@ export function App() {
               </div>
               <div>
                 <h1 className="text-lg font-bold tracking-tight sm:text-xl">
-                  Car Cash vs. Loan &amp; Investment Calculator
+                  Cash vs. Loan &amp; Investment Calculator
                 </h1>
                 <p className="text-xs text-muted-foreground sm:text-sm">
-                  Compare paying cash upfront vs. taking an EMI loan and
-                  investing your parked cash.
+                  Compare buying outright with cash vs. financing any major
+                  purchase and investing retained capital.
                 </p>
               </div>
             </div>
@@ -61,10 +61,10 @@ export function App() {
             className="hidden rounded-lg border p-4 print:grid print:grid-cols-2 print:gap-4"
           >
             <div>
-              <h2 className="text-sm font-semibold">Car Loan Parameters</h2>
+              <h2 className="text-sm font-semibold">Purchase &amp; Loan Parameters</h2>
               <dl className="mt-1.5 space-y-1 text-xs">
                 <div className="flex justify-between">
-                  <dt className="text-muted-foreground">Loan Amount</dt>
+                  <dt className="text-muted-foreground">Purchase Price</dt>
                   <dd className="font-medium tabular-nums">
                     {formatCurrency(scenario.loan.amount, scenario.currency)}
                   </dd>
