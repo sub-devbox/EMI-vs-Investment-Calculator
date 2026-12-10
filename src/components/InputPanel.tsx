@@ -179,6 +179,7 @@ interface TenureFieldProps {
   label: string
   tenureMonths: number
   unit: TenureUnit
+  disabled?: boolean
   onUnitChange: (unit: TenureUnit) => void
   onChangeMonths: (months: number) => void
 }
@@ -188,6 +189,7 @@ function TenureField({
   label,
   tenureMonths,
   unit,
+  disabled = false,
   onUnitChange,
   onChangeMonths,
 }: TenureFieldProps) {
@@ -204,6 +206,7 @@ function TenureField({
       min={unit === 'years' ? 0.5 : 1}
       max={unit === 'years' ? 40 : 480}
       integerOnly={unit === 'months'}
+      disabled={disabled}
       onCommit={(val) => {
         const months =
           unit === 'years' ? Math.max(1, Math.round(val * 12)) : Math.max(1, val)
@@ -235,6 +238,9 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
   const [matchLoan, setMatchLoan] = useState(
     () => scenario.investment.amount === scenario.loan.amount,
   )
+  const [matchLoanTenure, setMatchLoanTenure] = useState(
+    () => scenario.investment.tenureMonths === scenario.loan.tenureMonths,
+  )
   const symbol = getCurrencySymbol(scenario.currency)
 
   useEffect(() => {
@@ -243,12 +249,30 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
     }
   }, [matchLoan, scenario.investment.amount, scenario.loan.amount])
 
+  useEffect(() => {
+    if (
+      matchLoanTenure &&
+      scenario.investment.tenureMonths !== scenario.loan.tenureMonths
+    ) {
+      setMatchLoanTenure(false)
+    }
+  }, [
+    matchLoanTenure,
+    scenario.investment.tenureMonths,
+    scenario.loan.tenureMonths,
+  ])
+
   const updateLoan = (patch: Partial<ScenarioData['loan']>) => {
     const nextLoan = { ...scenario.loan, ...patch }
-    const nextInvestment =
-      matchLoan && patch.amount !== undefined
-        ? { ...scenario.investment, amount: patch.amount }
-        : scenario.investment
+    const nextInvestment = {
+      ...scenario.investment,
+      ...(matchLoan && patch.amount !== undefined
+        ? { amount: patch.amount }
+        : {}),
+      ...(matchLoanTenure && patch.tenureMonths !== undefined
+        ? { tenureMonths: patch.tenureMonths }
+        : {}),
+    }
     onChange({
       ...scenario,
       loan: nextLoan,
@@ -267,6 +291,16 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
     setMatchLoan(checked)
     if (checked && scenario.investment.amount !== scenario.loan.amount) {
       updateInvestment({ amount: scenario.loan.amount })
+    }
+  }
+
+  const handleMatchLoanTenureChange = (checked: boolean) => {
+    setMatchLoanTenure(checked)
+    if (
+      checked &&
+      scenario.investment.tenureMonths !== scenario.loan.tenureMonths
+    ) {
+      updateInvestment({ tenureMonths: scenario.loan.tenureMonths })
     }
   }
 
@@ -385,16 +419,33 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                   </div>
                 }
               />
-              <TenureField
-                id={`${uid}-inv-tenure`}
-                label="Investment Tenure"
-                tenureMonths={scenario.investment.tenureMonths}
-                unit={invUnit}
-                onUnitChange={setInvUnit}
-                onChangeMonths={(tenureMonths) =>
-                  updateInvestment({ tenureMonths })
-                }
-              />
+              <div className="space-y-2">
+                <TenureField
+                  id={`${uid}-inv-tenure`}
+                  label="Investment Tenure"
+                  tenureMonths={scenario.investment.tenureMonths}
+                  unit={invUnit}
+                  disabled={matchLoanTenure}
+                  onUnitChange={setInvUnit}
+                  onChangeMonths={(tenureMonths) =>
+                    updateInvestment({ tenureMonths })
+                  }
+                />
+                <div className="flex items-center gap-1.5">
+                  <Switch
+                    id={`${uid}-match-loan-tenure`}
+                    size="sm"
+                    checked={matchLoanTenure}
+                    onCheckedChange={handleMatchLoanTenureChange}
+                  />
+                  <Label
+                    htmlFor={`${uid}-match-loan-tenure`}
+                    className="cursor-pointer text-xs font-normal text-muted-foreground"
+                  >
+                    Match Loan Tenure
+                  </Label>
+                </div>
+              </div>
             </div>
 
             <NumericField
