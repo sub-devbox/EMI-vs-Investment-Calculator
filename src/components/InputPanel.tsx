@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Landmark, TrendingUp } from 'lucide-react'
+import { Landmark, Link2, Sparkles, TrendingUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -10,13 +10,6 @@ import {
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -47,7 +40,6 @@ interface NumericFieldProps {
   onCommit: (val: number) => void
   min?: number
   max?: number
-  step?: string
   prefix?: string
   suffix?: string
   integerOnly?: boolean
@@ -101,7 +93,6 @@ function NumericField({
         .replace(/,/g, '').length
       nextDraft = formatRawNumberWithCommas(raw, commaCurrency)
 
-      // Restore cursor position relative to non-comma characters
       requestAnimationFrame(() => {
         const el = inputRef.current
         if (!el) return
@@ -139,15 +130,15 @@ function NumericField({
 
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center justify-between gap-2">
-        <Label htmlFor={id} className="text-sm font-medium">
+      <div className="flex min-h-7 items-center justify-between gap-2">
+        <Label htmlFor={id} className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
           {label}
         </Label>
         {headerAction}
       </div>
       <div className="relative flex items-center">
         {prefix && (
-          <span className="pointer-events-none absolute left-3 text-sm text-muted-foreground">
+          <span className="pointer-events-none absolute left-3 text-sm font-medium text-muted-foreground">
             {prefix}
           </span>
         )}
@@ -162,10 +153,10 @@ function NumericField({
           onFocus={() => setIsFocused(true)}
           onChange={handleChange}
           onBlur={handleBlur}
-          className={`${prefix ? 'pl-8' : ''} ${suffix ? 'pr-8' : ''} tabular-nums`}
+          className={`h-10 font-medium tabular-nums ${prefix ? 'pl-8' : ''} ${suffix ? 'pr-8' : ''}`}
         />
         {suffix && (
-          <span className="pointer-events-none absolute right-3 text-sm text-muted-foreground">
+          <span className="pointer-events-none absolute right-3 text-sm font-medium text-muted-foreground">
             {suffix}
           </span>
         )}
@@ -217,12 +208,12 @@ function TenureField({
           value={unit}
           onValueChange={(v) => onUnitChange(v as TenureUnit)}
         >
-          <TabsList className="h-7">
-            <TabsTrigger value="years" className="h-5 px-2 text-xs">
-              Years
+          <TabsList className="h-7 p-0.5">
+            <TabsTrigger value="years" className="h-6 px-2 text-xs">
+              Yrs
             </TabsTrigger>
-            <TabsTrigger value="months" className="h-5 px-2 text-xs">
-              Months
+            <TabsTrigger value="months" className="h-6 px-2 text-xs">
+              Mos
             </TabsTrigger>
           </TabsList>
         </Tabs>
@@ -305,47 +296,58 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section aria-label="Calculator parameters" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card/60 px-4 py-3">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight">Parameters</h2>
-          <p className="text-sm text-muted-foreground">
-            Adjust loan terms and investment expectations to compare outcomes.
+          <h2 className="text-base font-semibold tracking-tight">
+            Scenario Parameters
+          </h2>
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            Configure your car loan and investment assumptions side by side.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Label htmlFor={`${uid}-currency`} className="text-sm text-muted-foreground">
+
+        <div className="flex items-center gap-2.5">
+          <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
             Currency
-          </Label>
-          <Select
+          </span>
+          <Tabs
             value={scenario.currency}
             onValueChange={(value) =>
               onChange({ ...scenario, currency: value as CurrencyCode })
             }
           >
-            <SelectTrigger id={`${uid}-currency`} className="w-28">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="INR">₹ INR</SelectItem>
-              <SelectItem value="USD">$ USD</SelectItem>
-              <SelectItem value="EUR">€ EUR</SelectItem>
-            </SelectContent>
-          </Select>
+            <TabsList className="h-8">
+              <TabsTrigger value="INR" className="px-2.5 text-xs font-medium">
+                ₹ INR
+              </TabsTrigger>
+              <TabsTrigger value="USD" className="px-2.5 text-xs font-medium">
+                $ USD
+              </TabsTrigger>
+              <TabsTrigger value="EUR" className="px-2.5 text-xs font-medium">
+                € EUR
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Landmark className="size-4 text-muted-foreground" />
-              Car Loan Details
-            </CardTitle>
-            <CardDescription>
-              Reducing-balance EMI, interest rate, and upfront fee.
-            </CardDescription>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card className="border-t-2 border-t-rose-500/70 shadow-xs">
+          <CardHeader className="pb-4">
+            <div className="flex items-center gap-3">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400">
+                <Landmark className="size-4" />
+              </div>
+              <div>
+                <CardTitle className="text-base">Car Loan Details</CardTitle>
+                <CardDescription className="text-xs">
+                  Reducing-balance EMI, interest rate, and upfront fee.
+                </CardDescription>
+              </div>
+            </div>
           </CardHeader>
+
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <NumericField
               id={`${uid}-loan-amount`}
@@ -382,16 +384,58 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-t-2 border-t-emerald-500/70 shadow-xs">
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <TrendingUp className="size-4 text-muted-foreground" />
-              Investment Details
-            </CardTitle>
-            <CardDescription>
-              Lump-sum parked cash compounded monthly over the tenure.
-            </CardDescription>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                  <TrendingUp className="size-4" />
+                </div>
+                <div>
+                  <CardTitle className="text-base">Investment Details</CardTitle>
+                  <CardDescription className="text-xs">
+                    Lump-sum parked cash compounded monthly.
+                  </CardDescription>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/40 px-2.5 py-1.5">
+                <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                  <Link2 className="size-3" />
+                  Sync
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Switch
+                    id={`${uid}-match-loan`}
+                    size="sm"
+                    checked={matchLoan}
+                    onCheckedChange={handleMatchLoanChange}
+                  />
+                  <Label
+                    htmlFor={`${uid}-match-loan`}
+                    className="cursor-pointer text-xs font-medium"
+                  >
+                    Amount
+                  </Label>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Switch
+                    id={`${uid}-match-loan-tenure`}
+                    size="sm"
+                    checked={matchLoanTenure}
+                    onCheckedChange={handleMatchLoanTenureChange}
+                  />
+                  <Label
+                    htmlFor={`${uid}-match-loan-tenure`}
+                    className="cursor-pointer text-xs font-medium"
+                  >
+                    Tenure
+                  </Label>
+                </div>
+              </div>
+            </div>
           </CardHeader>
+
           <CardContent className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <NumericField
@@ -402,81 +446,60 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                 commaCurrency={scenario.currency}
                 disabled={matchLoan}
                 onCommit={(amount) => updateInvestment({ amount })}
-                headerAction={
-                  <div className="flex items-center gap-1.5">
-                    <Switch
-                      id={`${uid}-match-loan`}
-                      size="sm"
-                      checked={matchLoan}
-                      onCheckedChange={handleMatchLoanChange}
-                    />
-                    <Label
-                      htmlFor={`${uid}-match-loan`}
-                      className="cursor-pointer text-xs font-normal text-muted-foreground"
-                    >
-                      Match Loan
-                    </Label>
-                  </div>
+              />
+              <TenureField
+                id={`${uid}-inv-tenure`}
+                label="Investment Tenure"
+                tenureMonths={scenario.investment.tenureMonths}
+                unit={invUnit}
+                disabled={matchLoanTenure}
+                onUnitChange={setInvUnit}
+                onChangeMonths={(tenureMonths) =>
+                  updateInvestment({ tenureMonths })
                 }
               />
-              <div className="space-y-2">
-                <TenureField
-                  id={`${uid}-inv-tenure`}
-                  label="Investment Tenure"
-                  tenureMonths={scenario.investment.tenureMonths}
-                  unit={invUnit}
-                  disabled={matchLoanTenure}
-                  onUnitChange={setInvUnit}
-                  onChangeMonths={(tenureMonths) =>
-                    updateInvestment({ tenureMonths })
-                  }
-                />
-                <div className="flex items-center gap-1.5">
-                  <Switch
-                    id={`${uid}-match-loan-tenure`}
-                    size="sm"
-                    checked={matchLoanTenure}
-                    onCheckedChange={handleMatchLoanTenureChange}
-                  />
-                  <Label
-                    htmlFor={`${uid}-match-loan-tenure`}
-                    className="cursor-pointer text-xs font-normal text-muted-foreground"
-                  >
-                    Match Loan Tenure
-                  </Label>
-                </div>
-              </div>
             </div>
 
-            <NumericField
-              id={`${uid}-inv-rate`}
-              label="Expected Return (p.a.)"
-              value={scenario.investment.returnRate}
-              suffix="%"
-              max={50}
-              onCommit={(returnRate) => updateInvestment({ returnRate })}
-            />
+            <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
+              <NumericField
+                id={`${uid}-inv-rate`}
+                label="Expected Return (p.a.)"
+                value={scenario.investment.returnRate}
+                suffix="%"
+                max={50}
+                onCommit={(returnRate) => updateInvestment({ returnRate })}
+              />
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-xs text-muted-foreground">Presets:</span>
-              {RETURN_PRESETS.map((preset) => {
-                const isActive = scenario.investment.returnRate === preset.rate
-                return (
-                  <Button
-                    key={preset.label}
-                    type="button"
-                    variant={isActive ? 'default' : 'outline'}
-                    size="xs"
-                    onClick={() => updateInvestment({ returnRate: preset.rate })}
-                  >
-                    {preset.label}
-                  </Button>
-                )
-              })}
+              <div className="space-y-1.5">
+                <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                  <Sparkles className="size-3" />
+                  Quick Presets
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {RETURN_PRESETS.map((preset) => {
+                    const isActive =
+                      scenario.investment.returnRate === preset.rate
+                    return (
+                      <Button
+                        key={preset.label}
+                        type="button"
+                        variant={isActive ? 'default' : 'outline'}
+                        size="xs"
+                        className="h-8 px-2.5 text-xs"
+                        onClick={() =>
+                          updateInvestment({ returnRate: preset.rate })
+                        }
+                      >
+                        {preset.label}
+                      </Button>
+                    )
+                  })}
+                </div>
+              </div>
             </div>
           </CardContent>
         </Card>
       </div>
-    </div>
+    </section>
   )
 }
