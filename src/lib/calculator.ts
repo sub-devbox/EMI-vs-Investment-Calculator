@@ -11,6 +11,14 @@ export interface InvestmentInput {
   returnRate: number
 }
 
+export interface LoanMonthlyPoint {
+  month: number
+  principalPaid: number
+  interestPaid: number
+  cumulativeOutflow: number
+  remainingBalance: number
+}
+
 export interface LoanYearlyPoint {
   year: number
   principalPaid: number
@@ -25,7 +33,14 @@ export interface LoanResult {
   processingFee: number
   totalCost: number
   totalPayment: number
+  monthlyBreakdown: LoanMonthlyPoint[]
   yearlyBreakdown: LoanYearlyPoint[]
+}
+
+export interface InvestmentMonthlyPoint {
+  month: number
+  corpus: number
+  gain: number
 }
 
 export interface InvestmentYearlyPoint {
@@ -37,6 +52,7 @@ export interface InvestmentYearlyPoint {
 export interface InvestmentResult {
   futureValue: number
   totalGain: number
+  monthlyBreakdown: InvestmentMonthlyPoint[]
   yearlyBreakdown: InvestmentYearlyPoint[]
 }
 
@@ -51,6 +67,16 @@ export interface TimelinePoint {
   sipCorpus: number
 }
 
+export interface MonthlyTimelinePoint {
+  month: number
+  investmentCorpus: number
+  cumulativeLoanOutflow: number
+  investmentGain: number
+  loanCostToDate: number
+  remainingLoanBalance: number
+  sipCorpus: number
+}
+
 export interface ComparisonResult {
   loan: LoanResult
   investment: InvestmentResult
@@ -59,6 +85,7 @@ export interface ComparisonResult {
   breakEvenReturnRate: number | null
   sipAlternativeValue: number
   timeline: TimelinePoint[]
+  monthlyTimeline: MonthlyTimelinePoint[]
 }
 
 const BREAK_EVEN_EPSILON = 0.01
@@ -103,6 +130,7 @@ export function calculateLoan(input: LoanInput): LoanResult {
   const totalCost = totalInterest + processingFee
   const totalPayment = totalEmiPayment + processingFee
 
+  const monthlyBreakdown: LoanMonthlyPoint[] = []
   const yearlyBreakdown: LoanYearlyPoint[] = []
   let balance = principal
   let cumulativeOutflow = processingFee
@@ -117,6 +145,14 @@ export function calculateLoan(input: LoanInput): LoanResult {
     yearPrincipal += principalForMonth
     yearInterest += interestForMonth
     cumulativeOutflow += emi
+
+    monthlyBreakdown.push({
+      month,
+      principalPaid: principalForMonth,
+      interestPaid: interestForMonth,
+      cumulativeOutflow,
+      remainingBalance: balance,
+    })
 
     const isYearEnd = month % 12 === 0 || month === tenureMonths
     if (isYearEnd) {
@@ -138,6 +174,7 @@ export function calculateLoan(input: LoanInput): LoanResult {
     processingFee,
     totalCost,
     totalPayment,
+    monthlyBreakdown,
     yearlyBreakdown,
   }
 }
@@ -162,27 +199,37 @@ export function calculateInvestment(input: InvestmentInput): InvestmentResult {
         : principal * Math.pow(1 + monthlyRate, tenureMonths)
   const totalGain = futureValue - principal
 
+  const monthlyBreakdown: InvestmentMonthlyPoint[] = []
   const yearlyBreakdown: InvestmentYearlyPoint[] = []
-  const totalYears = Math.ceil(tenureMonths / 12)
 
-  for (let year = 1; year <= totalYears; year++) {
-    const monthsElapsed = Math.min(year * 12, tenureMonths)
+  for (let month = 1; month <= tenureMonths; month++) {
     const corpus =
       principal === 0
         ? 0
         : monthlyRate === 0
           ? principal
-          : principal * Math.pow(1 + monthlyRate, monthsElapsed)
-    yearlyBreakdown.push({
-      year,
+          : principal * Math.pow(1 + monthlyRate, month)
+    const gain = corpus - principal
+
+    monthlyBreakdown.push({
+      month,
       corpus,
-      gain: corpus - principal,
+      gain,
     })
+
+    if (month % 12 === 0 || month === tenureMonths) {
+      yearlyBreakdown.push({
+        year: Math.ceil(month / 12),
+        corpus,
+        gain,
+      })
+    }
   }
 
   return {
     futureValue,
     totalGain,
+    monthlyBreakdown,
     yearlyBreakdown,
   }
 }
@@ -272,39 +319,50 @@ export function compareOptions(
     horizonMonths,
   )
 
-  const maxYears = Math.ceil(horizonMonths / 12)
+  const monthlyTimeline: MonthlyTimelinePoint[] = []
   const timeline: TimelinePoint[] = []
 
   let cumulativeLoanInterestAndFee = loanInput.processingFee
 
-  for (let year = 1; year <= maxYears; year++) {
+  for (let month = 1; month <= horizonMonths; month++) {
     const invPoint =
-      investment.yearlyBreakdown[year - 1] ??
-      investment.yearlyBreakdown[investment.yearlyBreakdown.length - 1]
+      investment.monthlyBreakdown[month - 1] ??
+      investment.monthlyBreakdown[investment.monthlyBreakdown.length - 1]
     const loanPoint =
-      loan.yearlyBreakdown[year - 1] ??
-      loan.yearlyBreakdown[loan.yearlyBreakdown.length - 1]
+      loan.monthlyBreakdown[month - 1] ??
+      loan.monthlyBreakdown[loan.monthlyBreakdown.length - 1]
 
-    if (year <= loan.yearlyBreakdown.length) {
-      cumulativeLoanInterestAndFee += loan.yearlyBreakdown[year - 1].interestPaid
+    if (month <= loan.monthlyBreakdown.length) {
+      cumulativeLoanInterestAndFee += loan.monthlyBreakdown[month - 1].interestPaid
     }
 
-    const monthsAtYearEnd = Math.min(year * 12, horizonMonths)
     const sipCorpus = calculateSipAtMonth(
       loan.emi,
       investmentInput.returnRate,
       loanInput.tenureMonths,
-      monthsAtYearEnd,
+      month,
     )
 
-    timeline.push({
-      year,
+    monthlyTimeline.push({
+      month,
       investmentCorpus: invPoint.corpus,
       cumulativeLoanOutflow: loanPoint.cumulativeOutflow,
       investmentGain: invPoint.gain,
       loanCostToDate: cumulativeLoanInterestAndFee,
+      remainingLoanBalance: loanPoint.remainingBalance,
       sipCorpus,
     })
+
+    if (month % 12 === 0 || month === horizonMonths) {
+      timeline.push({
+        year: Math.ceil(month / 12),
+        investmentCorpus: invPoint.corpus,
+        cumulativeLoanOutflow: loanPoint.cumulativeOutflow,
+        investmentGain: invPoint.gain,
+        loanCostToDate: cumulativeLoanInterestAndFee,
+        sipCorpus,
+      })
+    }
   }
 
   return {
@@ -315,5 +373,6 @@ export function compareOptions(
     breakEvenReturnRate,
     sipAlternativeValue,
     timeline,
+    monthlyTimeline,
   }
 }

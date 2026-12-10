@@ -188,4 +188,24 @@ describe('compareOptions', () => {
     expect(result.breakEvenReturnRate).toBeNull()
     expect(result.winner).toBe('cash')
   })
+
+  it('produces complete month-by-month timeline matching yearly checkpoints', () => {
+    const result = compareOptions(
+      { amount: 1_000_000, tenureMonths: 36, interestRate: 9, processingFee: 5_000 },
+      { amount: 1_000_000, tenureMonths: 60, returnRate: 12 },
+    )
+
+    expect(result.loan.monthlyBreakdown).toHaveLength(36)
+    expect(result.investment.monthlyBreakdown).toHaveLength(60)
+    expect(result.monthlyTimeline).toHaveLength(60)
+
+    const month12 = result.monthlyTimeline[11]
+    const year1 = result.timeline[0]
+    expect(month12.investmentCorpus).toBeCloseTo(year1.investmentCorpus, 6)
+    expect(month12.cumulativeLoanOutflow).toBeCloseTo(year1.cumulativeLoanOutflow, 6)
+
+    const month60 = result.monthlyTimeline[59]
+    expect(month60.remainingLoanBalance).toBeCloseTo(0, 4)
+    expect(month60.investmentCorpus).toBeCloseTo(result.investment.futureValue, 2)
+  })
 })

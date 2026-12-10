@@ -39,6 +39,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { ComparisonResult } from '@/lib/calculator'
 import { formatCompactCurrency, formatCurrency } from '@/lib/format'
 import type { CurrencyCode } from '@/lib/scenarioJson'
@@ -72,6 +73,7 @@ const summaryChartConfig = {
 
 export function ComparisonCharts({ result, currency }: ComparisonChartsProps) {
   const [tableOpen, setTableOpen] = useState(false)
+  const [tableGranularity, setTableGranularity] = useState<'yearly' | 'monthly'>('yearly')
 
   const timelineData = result.timeline.map((pt) => ({
     yearLabel: `Yr ${pt.year}`,
@@ -234,10 +236,10 @@ export function ComparisonCharts({ result, currency }: ComparisonChartsProps) {
           <CardHeader className="flex flex-row items-center justify-between gap-2 py-3">
             <div>
               <CardTitle className="text-base">
-                Year-by-Year Breakdown
+                Breakdown Table
               </CardTitle>
               <CardDescription>
-                Exact annual figures across the full horizon.
+                Exact {tableGranularity === 'yearly' ? 'annual' : 'monthly'} figures across the full horizon.
               </CardDescription>
             </div>
             <CollapsibleTrigger
@@ -265,17 +267,37 @@ export function ComparisonCharts({ result, currency }: ComparisonChartsProps) {
           </CardHeader>
 
           <CollapsibleContent>
-            <CardContent className="pt-0">
+            <CardContent className="space-y-3 pt-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Tabs
+                  value={tableGranularity}
+                  onValueChange={(v) =>
+                    setTableGranularity(v as 'yearly' | 'monthly')
+                  }
+                >
+                  <TabsList>
+                    <TabsTrigger value="yearly">
+                      Yearly ({result.timeline.length})
+                    </TabsTrigger>
+                    <TabsTrigger value="monthly">
+                      Monthly ({result.monthlyTimeline.length})
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              </div>
+
               <div
                 tabIndex={0}
                 role="region"
-                aria-label="Year-by-year financial breakdown"
+                aria-label={`${tableGranularity === 'yearly' ? 'Year-by-year' : 'Month-by-month'} financial breakdown`}
                 className="max-h-96 overflow-auto rounded-md border"
               >
                 <Table>
                   <TableHeader className="sticky top-0 bg-card">
                     <TableRow>
-                      <TableHead>Year</TableHead>
+                      <TableHead>
+                        {tableGranularity === 'yearly' ? 'Year' : 'Month'}
+                      </TableHead>
                       <TableHead className="text-right">
                         Investment Corpus
                       </TableHead>
@@ -288,34 +310,65 @@ export function ComparisonCharts({ result, currency }: ComparisonChartsProps) {
                       <TableHead className="text-right">
                         Loan Cost (Int + Fee)
                       </TableHead>
+                      {tableGranularity === 'monthly' && (
+                        <TableHead className="text-right">
+                          Remaining Loan
+                        </TableHead>
+                      )}
                       <TableHead className="text-right">
                         Saved EMI SIP
                       </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {timelineData.map((row) => (
-                      <TableRow key={row.year}>
-                        <TableCell className="font-medium">
-                          Year {row.year}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatCurrency(row.investmentCorpus, currency)}
-                        </TableCell>
-                        <TableCell className="text-right text-emerald-600 tabular-nums dark:text-emerald-400">
-                          +{formatCurrency(row.investmentGain, currency)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatCurrency(row.cumulativeLoanOutflow, currency)}
-                        </TableCell>
-                        <TableCell className="text-right text-rose-600 tabular-nums dark:text-rose-400">
-                          {formatCurrency(row.loanCostToDate, currency)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatCurrency(row.sipCorpus, currency)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                    {tableGranularity === 'yearly'
+                      ? timelineData.map((row) => (
+                          <TableRow key={row.year}>
+                            <TableCell className="font-medium">
+                              Year {row.year}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {formatCurrency(row.investmentCorpus, currency)}
+                            </TableCell>
+                            <TableCell className="text-right text-emerald-600 tabular-nums dark:text-emerald-400">
+                              +{formatCurrency(row.investmentGain, currency)}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {formatCurrency(row.cumulativeLoanOutflow, currency)}
+                            </TableCell>
+                            <TableCell className="text-right text-rose-600 tabular-nums dark:text-rose-400">
+                              {formatCurrency(row.loanCostToDate, currency)}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {formatCurrency(row.sipCorpus, currency)}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      : result.monthlyTimeline.map((row) => (
+                          <TableRow key={row.month}>
+                            <TableCell className="font-medium">
+                              Month {row.month}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {formatCurrency(row.investmentCorpus, currency)}
+                            </TableCell>
+                            <TableCell className="text-right text-emerald-600 tabular-nums dark:text-emerald-400">
+                              +{formatCurrency(row.investmentGain, currency)}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {formatCurrency(row.cumulativeLoanOutflow, currency)}
+                            </TableCell>
+                            <TableCell className="text-right text-rose-600 tabular-nums dark:text-rose-400">
+                              {formatCurrency(row.loanCostToDate, currency)}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {formatCurrency(row.remainingLoanBalance, currency)}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {formatCurrency(row.sipCorpus, currency)}
+                            </TableCell>
+                          </TableRow>
+                        ))}
                   </TableBody>
                 </Table>
               </div>
