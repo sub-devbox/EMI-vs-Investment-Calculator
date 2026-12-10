@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Download, RotateCcw, Upload } from 'lucide-react'
+import { Download, Printer, RotateCcw, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   downloadScenarioJson,
@@ -64,7 +64,7 @@ export function ScenarioActions({
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 print:hidden">
       <div
         onDragOver={(e) => {
           e.preventDefault()
@@ -103,6 +103,17 @@ export function ScenarioActions({
           >
             <Download className="size-4" />
             Download JSON
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => window.print()}
+            className="gap-1.5"
+          >
+            <Printer className="size-4" />
+            Export PDF
           </Button>
 
           <Button

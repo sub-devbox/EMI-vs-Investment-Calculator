@@ -248,7 +248,7 @@ export function ComparisonCharts({ result, currency }: ComparisonChartsProps) {
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="gap-1.5"
+                  className="gap-1.5 print:hidden"
                 />
               }
             >
@@ -268,7 +268,7 @@ export function ComparisonCharts({ result, currency }: ComparisonChartsProps) {
 
           <CollapsibleContent>
             <CardContent className="space-y-3 pt-0">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
                 <Tabs
                   value={tableGranularity}
                   onValueChange={(v) =>
@@ -290,7 +290,7 @@ export function ComparisonCharts({ result, currency }: ComparisonChartsProps) {
                 tabIndex={0}
                 role="region"
                 aria-label={`${tableGranularity === 'yearly' ? 'Year-by-year' : 'Month-by-month'} financial breakdown`}
-                className="max-h-96 overflow-auto rounded-md border"
+                className="max-h-96 overflow-auto rounded-md border print:max-h-none print:overflow-visible"
               >
                 <Table>
                   <TableHeader className="sticky top-0 bg-card">
@@ -374,6 +374,57 @@ export function ComparisonCharts({ result, currency }: ComparisonChartsProps) {
               </div>
             </CardContent>
           </CollapsibleContent>
+
+          {!tableOpen && (
+            <CardContent className="hidden pt-0 print:block">
+              <div className="rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Year</TableHead>
+                      <TableHead className="text-right">
+                        Investment Corpus
+                      </TableHead>
+                      <TableHead className="text-right">
+                        Investment Gain
+                      </TableHead>
+                      <TableHead className="text-right">Loan Outflow</TableHead>
+                      <TableHead className="text-right">
+                        Loan Cost (Int + Fee)
+                      </TableHead>
+                      <TableHead className="text-right">
+                        Saved EMI SIP
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {timelineData.map((row) => (
+                      <TableRow key={row.year}>
+                        <TableCell className="font-medium">
+                          Year {row.year}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatCurrency(row.investmentCorpus, currency)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          +{formatCurrency(row.investmentGain, currency)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatCurrency(row.cumulativeLoanOutflow, currency)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatCurrency(row.loanCostToDate, currency)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatCurrency(row.sipCorpus, currency)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          )}
         </Card>
       </Collapsible>
     </div>

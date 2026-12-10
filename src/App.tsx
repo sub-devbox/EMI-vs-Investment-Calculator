@@ -8,6 +8,7 @@ import { ThemeToggle } from '@/components/ThemeToggle'
 import { Separator } from '@/components/ui/separator'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { compareOptions } from '@/lib/calculator'
+import { formatCurrency } from '@/lib/format'
 import { DEFAULT_SCENARIO, type ScenarioData } from '@/lib/scenarioJson'
 
 export function App() {
@@ -37,7 +38,9 @@ export function App() {
                 </p>
               </div>
             </div>
-            <ThemeToggle />
+            <div className="print:hidden">
+              <ThemeToggle />
+            </div>
           </div>
         </header>
 
@@ -48,9 +51,76 @@ export function App() {
             onReset={() => setScenario(DEFAULT_SCENARIO)}
           />
 
-          <InputPanel scenario={scenario} onChange={setScenario} />
+          <div className="print:hidden">
+            <InputPanel scenario={scenario} onChange={setScenario} />
+          </div>
 
-          <Separator />
+          <section
+            aria-label="Report parameters summary"
+            className="hidden rounded-lg border p-4 print:grid print:grid-cols-2 print:gap-4"
+          >
+            <div>
+              <h2 className="text-sm font-semibold">Car Loan Parameters</h2>
+              <dl className="mt-1.5 space-y-1 text-xs">
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Loan Amount</dt>
+                  <dd className="font-medium tabular-nums">
+                    {formatCurrency(scenario.loan.amount, scenario.currency)}
+                  </dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Tenure</dt>
+                  <dd className="font-medium tabular-nums">
+                    {scenario.loan.tenureMonths} months (
+                    {(scenario.loan.tenureMonths / 12).toFixed(1)} yrs)
+                  </dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Interest Rate</dt>
+                  <dd className="font-medium tabular-nums">
+                    {scenario.loan.interestRate}% p.a.
+                  </dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Processing Fee</dt>
+                  <dd className="font-medium tabular-nums">
+                    {formatCurrency(scenario.loan.processingFee, scenario.currency)}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <div>
+              <h2 className="text-sm font-semibold">Investment Parameters</h2>
+              <dl className="mt-1.5 space-y-1 text-xs">
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Investment Amount</dt>
+                  <dd className="font-medium tabular-nums">
+                    {formatCurrency(scenario.investment.amount, scenario.currency)}
+                  </dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Tenure</dt>
+                  <dd className="font-medium tabular-nums">
+                    {scenario.investment.tenureMonths} months (
+                    {(scenario.investment.tenureMonths / 12).toFixed(1)} yrs)
+                  </dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Expected Return</dt>
+                  <dd className="font-medium tabular-nums">
+                    {scenario.investment.returnRate}% p.a.
+                  </dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Currency</dt>
+                  <dd className="font-medium">{scenario.currency}</dd>
+                </div>
+              </dl>
+            </div>
+          </section>
+
+          <Separator className="print:hidden" />
 
           <ResultsSummary result={comparison} currency={scenario.currency} />
 
