@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
-import { Download, Printer, RotateCcw, Upload } from 'lucide-react'
+import { Download, FileDown, RotateCcw, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import type { ComparisonResult } from '@/lib/calculator'
+import { exportPdfReport } from '@/lib/pdfReport'
 import {
   downloadScenarioJson,
   parseScenarioJson,
@@ -9,17 +11,20 @@ import {
 
 interface ScenarioActionsProps {
   scenario: ScenarioData
+  comparison: ComparisonResult
   onImport: (data: ScenarioData) => void
   onReset: () => void
 }
 
 export function ScenarioActions({
   scenario,
+  comparison,
   onImport,
   onReset,
 }: ScenarioActionsProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isDragging, setIsDragging] = useState(false)
+  const [isExportingPdf, setIsExportingPdf] = useState(false)
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error'
     message: string
@@ -60,6 +65,24 @@ export function ScenarioActions({
     const file = e.dataTransfer.files?.[0]
     if (file) {
       void handleFile(file)
+    }
+  }
+
+  const handleExportPdf = async () => {
+    setIsExportingPdf(true)
+    try {
+      await exportPdfReport(scenario, comparison)
+      setFeedback({
+        type: 'success',
+        message: 'PDF report downloaded.',
+      })
+    } catch {
+      setFeedback({
+        type: 'error',
+        message: 'Failed to generate PDF report.',
+      })
+    } finally {
+      setIsExportingPdf(false)
     }
   }
 
@@ -109,11 +132,12 @@ export function ScenarioActions({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => window.print()}
+            disabled={isExportingPdf}
+            onClick={() => void handleExportPdf()}
             className="gap-1.5"
           >
-            <Printer className="size-4" />
-            Export PDF
+            <FileDown className="size-4" />
+            {isExportingPdf ? 'Exporting...' : 'Export PDF'}
           </Button>
 
           <Button
