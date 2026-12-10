@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Landmark, Link2, TrendingUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -18,7 +18,11 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { getCurrencySymbol } from '@/lib/format'
+import {
+  formatRawNumberWithCommas,
+  formatWithCommas,
+  getCurrencySymbol,
+} from '@/lib/format'
 import type { CurrencyCode, ScenarioData } from '@/lib/scenarioJson'
 
 interface InputPanelProps {
@@ -46,6 +50,7 @@ interface NumericFieldProps {
   prefix?: string
   suffix?: string
   integerOnly?: boolean
+  commaCurrency?: CurrencyCode
   headerAction?: React.ReactNode
 }
 
@@ -59,16 +64,21 @@ function NumericField({
   prefix,
   suffix,
   integerOnly = false,
+  commaCurrency,
   headerAction,
 }: NumericFieldProps) {
-  const [draft, setDraft] = useState(() => String(value))
+  const formatDisplay = (num: number) =>
+    commaCurrency ? formatWithCommas(num, commaCurrency) : String(num)
+
+  const [draft, setDraft] = useState(() => formatDisplay(value))
   const [isFocused, setIsFocused] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!isFocused) {
-      setDraft(String(value))
+      setDraft(formatDisplay(value))
     }
-  }, [value, isFocused])
+  }, [value, isFocused, commaCurrency])
 
   const clampValue = (num: number) => {
     let next = Math.max(min, num)
@@ -79,9 +89,33 @@ function NumericField({
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value
-    setDraft(raw)
-    if (raw.trim() === '') return
-    const parsed = Number(raw)
+    const cursorPos = e.target.selectionStart ?? raw.length
+
+    let nextDraft = raw
+    if (commaCurrency) {
+      const nonCommaBeforeCursor = raw
+        .slice(0, cursorPos)
+        .replace(/,/g, '').length
+      nextDraft = formatRawNumberWithCommas(raw, commaCurrency)
+
+      // Restore cursor position relative to non-comma characters
+      requestAnimationFrame(() => {
+        const el = inputRef.current
+        if (!el) return
+        let seen = 0
+        let pos = 0
+        while (pos < nextDraft.length && seen < nonCommaBeforeCursor) {
+          if (nextDraft[pos] !== ',') seen++
+          pos++
+        }
+        el.setSelectionRange(pos, pos)
+      })
+    }
+
+    setDraft(nextDraft)
+    const stripped = nextDraft.replace(/,/g, '').trim()
+    if (stripped === '') return
+    const parsed = Number(stripped)
     if (Number.isFinite(parsed) && parsed >= min) {
       onCommit(clampValue(parsed))
     }
@@ -89,14 +123,15 @@ function NumericField({
 
   const handleBlur = () => {
     setIsFocused(false)
-    const parsed = Number(draft)
-    if (!Number.isFinite(parsed) || draft.trim() === '') {
-      setDraft(String(value))
+    const stripped = draft.replace(/,/g, '').trim()
+    const parsed = Number(stripped)
+    if (!Number.isFinite(parsed) || stripped === '') {
+      setDraft(formatDisplay(value))
       return
     }
     const clamped = clampValue(parsed)
     onCommit(clamped)
-    setDraft(String(clamped))
+    setDraft(formatDisplay(clamped))
   }
 
   return (
@@ -114,6 +149,7 @@ function NumericField({
           </span>
         )}
         <Input
+          ref={inputRef}
           id={id}
           name={id}
           type="text"
@@ -256,6 +292,7 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
               label="Loan Amount"
               value={scenario.loan.amount}
               prefix={symbol}
+              commaCurrency={scenario.currency}
               onCommit={(amount) => updateLoan({ amount })}
             />
             <TenureField
@@ -279,6 +316,7 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
               label="Processing Fee"
               value={scenario.loan.processingFee}
               prefix={symbol}
+              commaCurrency={scenario.currency}
               onCommit={(processingFee) => updateLoan({ processingFee })}
             />
           </CardContent>
@@ -301,6 +339,7 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                 label="Investment Amount"
                 value={scenario.investment.amount}
                 prefix={symbol}
+                commaCurrency={scenario.currency}
                 onCommit={(amount) => updateInvestment({ amount })}
                 headerAction={
                   <Button
