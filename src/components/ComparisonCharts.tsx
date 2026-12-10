@@ -51,7 +51,7 @@ interface ComparisonChartsProps {
 
 const timelineChartConfig = {
   investmentCorpus: {
-    label: 'Investment Corpus',
+    label: 'Post-Tax Lump Sum',
     color: 'var(--chart-1)',
   },
   cumulativeLoanOutflow: {
@@ -59,7 +59,7 @@ const timelineChartConfig = {
     color: 'var(--chart-2)',
   },
   sipCorpus: {
-    label: 'Saved EMI SIP',
+    label: 'Post-Tax Saved EMI SIP',
     color: 'var(--chart-3)',
   },
 } satisfies ChartConfig
@@ -92,12 +92,12 @@ export function ComparisonCharts({ result, currency }: ComparisonChartsProps) {
       fill: 'var(--chart-2)',
     },
     {
-      metric: 'Invest Gain',
-      amount: Math.round(result.investment.totalGain),
+      metric: 'Post-Tax Gain',
+      amount: Math.round(result.investment.postTaxGain),
       fill: 'var(--chart-1)',
     },
     {
-      metric: 'Net Profit',
+      metric: 'Net Advantage',
       amount: Math.round(result.netProfit),
       fill: result.netProfit >= 0 ? 'var(--chart-3)' : 'var(--chart-2)',
     },

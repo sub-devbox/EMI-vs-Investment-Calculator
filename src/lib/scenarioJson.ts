@@ -1,15 +1,23 @@
-import type { InvestmentInput, LoanInput } from '@/lib/calculator'
+import type { InvestmentInput, LoanInput, TaxMode } from '@/lib/calculator'
 
-export const SCENARIO_SCHEMA_VERSION = 1 as const
+export const SCENARIO_SCHEMA_VERSION = 2 as const
 
 export const SUPPORTED_CURRENCIES = ['INR', 'USD', 'EUR'] as const
 export type CurrencyCode = (typeof SUPPORTED_CURRENCIES)[number]
 
+export const SUPPORTED_TAX_MODES: readonly TaxMode[] = [
+  'none',
+  'equity_ltcg',
+  'equity_stcg',
+  'debt_slab',
+  'custom',
+] as const
+
 export interface ScenarioData {
   version: typeof SCENARIO_SCHEMA_VERSION
   currency: CurrencyCode
-  loan: LoanInput
-  investment: InvestmentInput
+  loan: Required<LoanInput>
+  investment: Required<InvestmentInput>
 }
 
 export const DEFAULT_SCENARIO: ScenarioData = {
@@ -20,11 +28,18 @@ export const DEFAULT_SCENARIO: ScenarioData = {
     tenureMonths: 60,
     interestRate: 9.0,
     processingFee: 5_000,
+    feeGstEnabled: true,
+    downPaymentPercent: 0,
+    foreclosureMonth: null,
+    foreclosurePenaltyPercent: 0,
   },
   investment: {
     amount: 1_000_000,
     tenureMonths: 60,
     returnRate: 12.0,
+    taxMode: 'equity_ltcg',
+    taxRate: 12.5,
+    ltcgExemption: 125_000,
   },
 }
 
@@ -46,6 +61,18 @@ function readNonNegativeNumber(
     return { ok: false, error: `${label} must be a non-negative number.` }
   }
   return { ok: true, value: raw }
+}
+
+function readOptionalNonNegativeNumber(
+  obj: Record<string, unknown>,
+  key: string,
+  label: string,
+  fallback: number,
+): { ok: true; value: number } | { ok: false; error: string } {
+  if (obj[key] === undefined) {
+    return { ok: true, value: fallback }
+  }
+  return readNonNegativeNumber(obj, key, label)
 }
 
 function readPositiveInt(
@@ -88,7 +115,7 @@ export function downloadScenarioJson(
 }
 
 /**
- * Parses and strictly validates an imported scenario JSON string.
+ * Parses and strictly validates an imported scenario JSON string (supports v1 and v2).
  */
 export function parseScenarioJson(rawText: string): ParseScenarioResult {
   let parsed: unknown
@@ -102,10 +129,10 @@ export function parseScenarioJson(rawText: string): ParseScenarioResult {
     return { ok: false, error: 'Scenario file must contain a JSON object.' }
   }
 
-  if (parsed.version !== SCENARIO_SCHEMA_VERSION) {
+  if (parsed.version !== 1 && parsed.version !== SCENARIO_SCHEMA_VERSION) {
     return {
       ok: false,
-      error: `Unsupported scenario version: ${String(parsed.version)}. Expected version ${SCENARIO_SCHEMA_VERSION}.`,
+      error: `Unsupported scenario version: ${String(parsed.version)}. Expected version 1 or ${SCENARIO_SCHEMA_VERSION}.`,
     }
   }
 
@@ -150,6 +177,41 @@ export function parseScenarioJson(rawText: string): ParseScenarioResult {
   )
   if (!processingFee.ok) return processingFee
 
+  const feeGstEnabled =
+    typeof parsed.loan.feeGstEnabled === 'boolean'
+      ? parsed.loan.feeGstEnabled
+      : false
+
+  const downPaymentPercent = readOptionalNonNegativeNumber(
+    parsed.loan,
+    'downPaymentPercent',
+    'loan.downPaymentPercent',
+    0,
+  )
+  if (!downPaymentPercent.ok) return downPaymentPercent
+
+  let foreclosureMonth: number | null = null
+  if (
+    parsed.loan.foreclosureMonth !== undefined &&
+    parsed.loan.foreclosureMonth !== null
+  ) {
+    const fc = readPositiveInt(
+      parsed.loan,
+      'foreclosureMonth',
+      'loan.foreclosureMonth',
+    )
+    if (!fc.ok) return fc
+    foreclosureMonth = fc.value
+  }
+
+  const foreclosurePenaltyPercent = readOptionalNonNegativeNumber(
+    parsed.loan,
+    'foreclosurePenaltyPercent',
+    'loan.foreclosurePenaltyPercent',
+    0,
+  )
+  if (!foreclosurePenaltyPercent.ok) return foreclosurePenaltyPercent
+
   const invAmount = readNonNegativeNumber(
     parsed.investment,
     'amount',
@@ -171,6 +233,38 @@ export function parseScenarioJson(rawText: string): ParseScenarioResult {
   )
   if (!invRate.ok) return invRate
 
+  let taxMode: TaxMode = 'none'
+  if (parsed.investment.taxMode !== undefined) {
+    if (
+      typeof parsed.investment.taxMode !== 'string' ||
+      !(SUPPORTED_TAX_MODES as readonly string[]).includes(
+        parsed.investment.taxMode,
+      )
+    ) {
+      return {
+        ok: false,
+        error: `Unsupported taxMode "${String(parsed.investment.taxMode)}".`,
+      }
+    }
+    taxMode = parsed.investment.taxMode as TaxMode
+  }
+
+  const taxRate = readOptionalNonNegativeNumber(
+    parsed.investment,
+    'taxRate',
+    'investment.taxRate',
+    0,
+  )
+  if (!taxRate.ok) return taxRate
+
+  const ltcgExemption = readOptionalNonNegativeNumber(
+    parsed.investment,
+    'ltcgExemption',
+    'investment.ltcgExemption',
+    0,
+  )
+  if (!ltcgExemption.ok) return ltcgExemption
+
   return {
     ok: true,
     data: {
@@ -181,11 +275,18 @@ export function parseScenarioJson(rawText: string): ParseScenarioResult {
         tenureMonths: loanTenure.value,
         interestRate: loanRate.value,
         processingFee: processingFee.value,
+        feeGstEnabled,
+        downPaymentPercent: Math.min(80, downPaymentPercent.value),
+        foreclosureMonth,
+        foreclosurePenaltyPercent: foreclosurePenaltyPercent.value,
       },
       investment: {
         amount: invAmount.value,
         tenureMonths: invTenure.value,
         returnRate: invRate.value,
+        taxMode,
+        taxRate: taxRate.value,
+        ltcgExemption: ltcgExemption.value,
       },
     },
   }

@@ -22,8 +22,14 @@ interface ResultsSummaryProps {
 }
 
 export function ResultsSummary({ result, currency }: ResultsSummaryProps) {
-  const { loan, investment, netProfit, winner, breakEvenReturnRate, sipAlternativeValue } =
-    result
+  const {
+    loan,
+    investment,
+    netProfit,
+    winner,
+    breakEvenReturnRate,
+    sipAlternativeValue,
+  } = result
 
   const absNet = formatCurrency(Math.abs(netProfit), currency)
 
@@ -34,23 +40,27 @@ export function ResultsSummary({ result, currency }: ResultsSummaryProps) {
           badgeClass:
             'bg-emerald-600/15 text-emerald-700 border-emerald-600/30 dark:text-emerald-400',
           borderClass: 'border-emerald-500/40 bg-emerald-500/5',
-          headline: `Loan + Invest makes you ${absNet} richer`,
-          icon: <ArrowUpRight className="size-5 text-emerald-600 dark:text-emerald-400" />,
+          headline: `Loan + Invest gives you a ${absNet} post-tax advantage`,
+          icon: (
+            <ArrowUpRight className="size-5 text-emerald-600 dark:text-emerald-400" />
+          ),
         }
       : winner === 'cash'
         ? {
-            badge: 'Paying Cash Wins',
+            badge: 'Paying Cash + SIP Wins',
             badgeClass:
               'bg-rose-600/15 text-rose-700 border-rose-600/30 dark:text-rose-400',
             borderClass: 'border-rose-500/40 bg-rose-500/5',
-            headline: `Paying Cash saves you ${absNet}`,
-            icon: <ArrowDownRight className="size-5 text-rose-600 dark:text-rose-400" />,
+            headline: `Paying Cash + Investing Saved EMI saves you ${absNet} post-tax`,
+            icon: (
+              <ArrowDownRight className="size-5 text-rose-600 dark:text-rose-400" />
+            ),
           }
         : {
             badge: 'Break-Even',
             badgeClass: 'bg-muted text-foreground border-border',
             borderClass: 'border-border',
-            headline: 'Both options result in roughly the same outcome',
+            headline: 'Both options yield roughly the same post-tax outcome',
             icon: <Scale className="size-5 text-muted-foreground" />,
           }
 
@@ -64,7 +74,7 @@ export function ResultsSummary({ result, currency }: ResultsSummaryProps) {
             </Badge>
             {breakEvenReturnRate !== null && (
               <span className="text-xs text-muted-foreground tabular-nums">
-                Break-even return:{' '}
+                Post-tax break-even return:{' '}
                 <strong className="font-medium text-foreground">
                   {breakEvenReturnRate.toFixed(2)}% p.a.
                 </strong>
@@ -77,7 +87,7 @@ export function ResultsSummary({ result, currency }: ResultsSummaryProps) {
           </CardTitle>
           <CardDescription className="flex flex-wrap items-center gap-1.5 pt-1 text-sm">
             <span>
-              Cash + Invest Saved EMI as SIP alternative:{' '}
+              Cash + Saved EMI SIP (Post-Tax):{' '}
               <strong className="font-medium text-foreground tabular-nums">
                 {formatCurrency(sipAlternativeValue, currency)}
               </strong>
@@ -85,14 +95,15 @@ export function ResultsSummary({ result, currency }: ResultsSummaryProps) {
             <Tooltip>
               <TooltipTrigger
                 type="button"
-                aria-label="About SIP alternative"
+                aria-label="About post-tax comparison"
                 className="inline-flex text-muted-foreground hover:text-foreground"
               >
                 <Info className="size-3.5" />
               </TooltipTrigger>
               <TooltipContent className="max-w-xs">
-                Value if you pay cash upfront and invest the saved monthly EMI
-                into a monthly SIP at the same expected return rate.
+                Net Advantage compares your Post-Tax Lump-Sum Corpus (minus
+                effective fees) against the Post-Tax Corpus from paying cash and
+                investing the saved monthly EMI as a SIP.
               </TooltipContent>
             </Tooltip>
           </CardDescription>
@@ -114,32 +125,37 @@ export function ResultsSummary({ result, currency }: ResultsSummaryProps) {
 
         <Card>
           <CardHeader className="pb-1">
-            <CardDescription>Total Interest + Fee</CardDescription>
+            <CardDescription>Total Interest + Fees</CardDescription>
             <CardTitle className="text-2xl text-rose-600 tabular-nums dark:text-rose-400">
               {formatCurrency(loan.totalCost, currency)}
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground tabular-nums">
-            Interest: {formatCurrency(loan.totalInterest, currency)} + Fee:{' '}
-            {formatCurrency(loan.processingFee, currency)}
+            Interest: {formatCurrency(loan.totalInterest, currency)} + Fees:{' '}
+            {formatCurrency(
+              loan.effectiveFee + loan.foreclosurePenalty,
+              currency,
+            )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-1">
-            <CardDescription>Investment Final Value</CardDescription>
+            <CardDescription>Post-Tax Investment Value</CardDescription>
             <CardTitle className="text-2xl text-emerald-600 tabular-nums dark:text-emerald-400">
-              {formatCurrency(investment.futureValue, currency)}
+              {formatCurrency(investment.postTaxFutureValue, currency)}
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground tabular-nums">
-            Investment gain: +{formatCurrency(investment.totalGain, currency)}
+            Post-tax gain: +{formatCurrency(investment.postTaxGain, currency)}
+            {investment.taxAmount > 0 &&
+              ` (Tax: ${formatCurrency(investment.taxAmount, currency)})`}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-1">
-            <CardDescription>Net Profit (Advantage)</CardDescription>
+            <CardDescription>Net Advantage (Post-Tax)</CardDescription>
             <CardTitle
               className={`text-2xl tabular-nums ${
                 netProfit > 0
@@ -154,7 +170,7 @@ export function ResultsSummary({ result, currency }: ResultsSummaryProps) {
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            Investment Gain − (Interest + Fee)
+            Post-Tax Lump Sum − Saved EMI SIP − Fee
           </CardContent>
         </Card>
       </div>

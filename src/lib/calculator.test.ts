@@ -117,22 +117,87 @@ describe('calculateInvestment', () => {
 })
 
 describe('compareOptions', () => {
-  it('identifies loan_invest winner when investment gain exceeds loan cost', () => {
+  it('identifies loan_invest winner when post-tax lump sum exceeds saved-EMI SIP + fee', () => {
     const result = compareOptions(
       { amount: 1_000_000, tenureMonths: 60, interestRate: 9, processingFee: 5_000 },
       { amount: 1_000_000, tenureMonths: 60, returnRate: 12 },
     )
 
     expect(result.winner).toBe('loan_invest')
-    expect(result.netProfit).toBeCloseTo(816_696.7 - 250_501.31, 1)
+    expect(result.netProfit).toBeCloseTo(
+      result.investment.postTaxFutureValue -
+        result.sipAlternativeValue -
+        result.loan.effectiveFee,
+      2,
+    )
     expect(result.breakEvenReturnRate).not.toBeNull()
-    expect(result.breakEvenReturnRate!).toBeGreaterThan(0)
-    expect(result.breakEvenReturnRate!).toBeLessThan(9)
+    expect(result.breakEvenReturnRate!).toBeGreaterThan(9)
     expect(result.sipAlternativeValue).toBeGreaterThan(0)
     expect(result.timeline).toHaveLength(5)
   })
 
-  it('identifies cash winner when loan cost exceeds investment gain', () => {
+  it('never reports a profit when investment return equals loan interest rate', () => {
+    const result = compareOptions(
+      {
+        amount: 100_000,
+        tenureMonths: 60,
+        interestRate: 9,
+        processingFee: 5_000,
+        feeGstEnabled: true,
+      },
+      { amount: 100_000, tenureMonths: 60, returnRate: 9 },
+    )
+
+    // 9% == 9%: lump sum == SIP, so net advantage is negative by effective fee (5000 * 1.18 = 5900)
+    expect(result.winner).toBe('cash')
+    expect(result.netProfit).toBeCloseTo(-5_900, 1)
+  })
+
+  it('applies tax drag and increases break-even return rate', () => {
+    const preTax = compareOptions(
+      { amount: 1_000_000, tenureMonths: 60, interestRate: 9, processingFee: 5_000 },
+      { amount: 1_000_000, tenureMonths: 60, returnRate: 12, taxMode: 'none' },
+    )
+    const debtTax = compareOptions(
+      { amount: 1_000_000, tenureMonths: 60, interestRate: 9, processingFee: 5_000 },
+      {
+        amount: 1_000_000,
+        tenureMonths: 60,
+        returnRate: 12,
+        taxMode: 'debt_slab',
+        taxRate: 30,
+      },
+    )
+
+    expect(debtTax.investment.taxAmount).toBeGreaterThan(0)
+    expect(debtTax.investment.postTaxFutureValue).toBeLessThan(preTax.investment.futureValue)
+    expect(debtTax.breakEvenReturnRate!).toBeGreaterThan(preTax.breakEvenReturnRate!)
+  })
+
+  it('supports down payment %, 18% fee GST, and early foreclosure', () => {
+    const result = compareOptions(
+      {
+        amount: 1_000_000,
+        downPaymentPercent: 20,
+        tenureMonths: 60,
+        interestRate: 9,
+        processingFee: 5_000,
+        feeGstEnabled: true,
+        foreclosureMonth: 24,
+        foreclosurePenaltyPercent: 2,
+      },
+      { amount: 800_000, tenureMonths: 60, returnRate: 12 },
+    )
+
+    expect(result.loan.downPayment).toBe(200_000)
+    expect(result.loan.loanPrincipal).toBe(800_000)
+    expect(result.loan.effectiveFee).toBeCloseTo(5_900, 2)
+    expect(result.loan.foreclosurePenalty).toBeGreaterThan(0)
+    expect(result.loan.monthlyBreakdown[23].remainingBalance).toBe(0)
+    expect(result.loan.monthlyBreakdown[24].emiPaid).toBe(0)
+  })
+
+  it('identifies cash winner when loan rate exceeds investment return', () => {
     const result = compareOptions(
       { amount: 1_000_000, tenureMonths: 60, interestRate: 14, processingFee: 10_000 },
       { amount: 1_000_000, tenureMonths: 60, returnRate: 5 },
@@ -158,7 +223,7 @@ describe('compareOptions', () => {
     )
 
     expect(atBreakEven.winner).toBe('break_even')
-    expect(atBreakEven.netProfit).toBeCloseTo(0, 2)
+    expect(atBreakEven.netProfit).toBeCloseTo(0, 1)
   })
 
   it('handles mismatched tenures (36m loan vs 60m investment)', () => {

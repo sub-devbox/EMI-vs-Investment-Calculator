@@ -16,6 +16,31 @@ describe('scenarioJson', () => {
     }
   })
 
+  it('upgrades version 1 scenario files with v2 defaults', () => {
+    const v1Json = JSON.stringify({
+      version: 1,
+      currency: 'INR',
+      loan: {
+        amount: 1_000_000,
+        tenureMonths: 60,
+        interestRate: 9,
+        processingFee: 5_000,
+      },
+      investment: {
+        amount: 1_000_000,
+        tenureMonths: 60,
+        returnRate: 12,
+      },
+    })
+    const result = parseScenarioJson(v1Json)
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.data.version).toBe(2)
+      expect(result.data.loan.feeGstEnabled).toBe(false)
+      expect(result.data.investment.taxMode).toBe('none')
+    }
+  })
+
   it('rejects malformed JSON', () => {
     const result = parseScenarioJson('{ bad json')
     expect(result.ok).toBe(false)
@@ -25,7 +50,7 @@ describe('scenarioJson', () => {
   })
 
   it('rejects unsupported schema version', () => {
-    const bad = JSON.stringify({ ...DEFAULT_SCENARIO, version: 2 })
+    const bad = JSON.stringify({ ...DEFAULT_SCENARIO, version: 3 })
     const result = parseScenarioJson(bad)
     expect(result.ok).toBe(false)
     if (!result.ok) {

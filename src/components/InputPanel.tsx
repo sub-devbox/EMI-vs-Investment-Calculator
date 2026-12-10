@@ -10,9 +10,18 @@ import {
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { type TaxMode } from '@/lib/calculator'
 import {
+  formatCurrency,
   formatRawNumberWithCommas,
   formatWithCommas,
   getCurrencySymbol,
@@ -27,10 +36,10 @@ interface InputPanelProps {
 type TenureUnit = 'years' | 'months'
 
 const RETURN_PRESETS = [
-  { label: 'FD 7%', rate: 7 },
-  { label: 'Debt 9%', rate: 9 },
-  { label: 'Mutual Fund 12%', rate: 12 },
-  { label: 'Stocks 15%', rate: 15 },
+  { label: 'FD 7%', rate: 7, taxMode: 'debt_slab' as TaxMode, taxRate: 30 },
+  { label: 'Debt 9%', rate: 9, taxMode: 'debt_slab' as TaxMode, taxRate: 30 },
+  { label: 'Mutual Fund 12%', rate: 12, taxMode: 'equity_ltcg' as TaxMode, taxRate: 12.5 },
+  { label: 'Stocks 15%', rate: 15, taxMode: 'equity_ltcg' as TaxMode, taxRate: 12.5 },
 ] as const
 
 interface NumericFieldProps {
@@ -45,6 +54,7 @@ interface NumericFieldProps {
   integerOnly?: boolean
   commaCurrency?: CurrencyCode
   disabled?: boolean
+  helperText?: string
   headerAction?: React.ReactNode
 }
 
@@ -60,6 +70,7 @@ function NumericField({
   integerOnly = false,
   commaCurrency,
   disabled = false,
+  helperText,
   headerAction,
 }: NumericFieldProps) {
   const formatDisplay = (num: number) =>
@@ -131,7 +142,10 @@ function NumericField({
   return (
     <div className="space-y-1.5">
       <div className="flex min-h-7 items-center justify-between gap-2">
-        <Label htmlFor={id} className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+        <Label
+          htmlFor={id}
+          className="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+        >
           {label}
         </Label>
         {headerAction}
@@ -161,6 +175,11 @@ function NumericField({
           </span>
         )}
       </div>
+      {helperText && (
+        <p className="text-[11px] text-muted-foreground tabular-nums">
+          {helperText}
+        </p>
+      )}
     </div>
   )
 }
@@ -222,12 +241,19 @@ function TenureField({
   )
 }
 
+function getFinancedAmount(loan: ScenarioData['loan']): number {
+  const dp = Math.min(80, Math.max(0, loan.downPaymentPercent))
+  return Math.round(loan.amount * (1 - dp / 100))
+}
+
 export function InputPanel({ scenario, onChange }: InputPanelProps) {
   const uid = useId()
   const [loanUnit, setLoanUnit] = useState<TenureUnit>('years')
   const [invUnit, setInvUnit] = useState<TenureUnit>('years')
+  const financedAmount = getFinancedAmount(scenario.loan)
+
   const [matchLoan, setMatchLoan] = useState(
-    () => scenario.investment.amount === scenario.loan.amount,
+    () => scenario.investment.amount === financedAmount,
   )
   const [matchLoanTenure, setMatchLoanTenure] = useState(
     () => scenario.investment.tenureMonths === scenario.loan.tenureMonths,
@@ -235,10 +261,10 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
   const symbol = getCurrencySymbol(scenario.currency)
 
   useEffect(() => {
-    if (matchLoan && scenario.investment.amount !== scenario.loan.amount) {
+    if (matchLoan && scenario.investment.amount !== financedAmount) {
       setMatchLoan(false)
     }
-  }, [matchLoan, scenario.investment.amount, scenario.loan.amount])
+  }, [matchLoan, scenario.investment.amount, financedAmount])
 
   useEffect(() => {
     if (
@@ -255,14 +281,17 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
 
   const updateLoan = (patch: Partial<ScenarioData['loan']>) => {
     const nextLoan = { ...scenario.loan, ...patch }
+    if (
+      nextLoan.foreclosureMonth !== null &&
+      nextLoan.foreclosureMonth >= nextLoan.tenureMonths
+    ) {
+      nextLoan.foreclosureMonth = Math.max(1, nextLoan.tenureMonths - 1)
+    }
+    const nextFinanced = getFinancedAmount(nextLoan)
     const nextInvestment = {
       ...scenario.investment,
-      ...(matchLoan && patch.amount !== undefined
-        ? { amount: patch.amount }
-        : {}),
-      ...(matchLoanTenure && patch.tenureMonths !== undefined
-        ? { tenureMonths: patch.tenureMonths }
-        : {}),
+      ...(matchLoan ? { amount: nextFinanced } : {}),
+      ...(matchLoanTenure ? { tenureMonths: nextLoan.tenureMonths } : {}),
     }
     onChange({
       ...scenario,
@@ -278,10 +307,25 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
     })
   }
 
+  const handleCurrencyChange = (currency: CurrencyCode) => {
+    onChange({
+      ...scenario,
+      currency,
+      loan: {
+        ...scenario.loan,
+        feeGstEnabled: currency === 'INR',
+      },
+      investment: {
+        ...scenario.investment,
+        ltcgExemption: currency === 'INR' ? 125_000 : 0,
+      },
+    })
+  }
+
   const handleMatchLoanChange = (checked: boolean) => {
     setMatchLoan(checked)
-    if (checked && scenario.investment.amount !== scenario.loan.amount) {
-      updateInvestment({ amount: scenario.loan.amount })
+    if (checked && scenario.investment.amount !== financedAmount) {
+      updateInvestment({ amount: financedAmount })
     }
   }
 
@@ -295,6 +339,10 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
     }
   }
 
+  const effectiveFee =
+    scenario.loan.processingFee * (scenario.loan.feeGstEnabled ? 1.18 : 1)
+  const foreclosureActive = scenario.loan.foreclosureMonth !== null
+
   return (
     <section aria-label="Calculator parameters" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card/60 px-4 py-3">
@@ -303,18 +351,19 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
             Scenario Parameters
           </h2>
           <p className="text-xs text-muted-foreground sm:text-sm">
-            Configure your car loan and investment assumptions side by side.
+            Configure your car loan, down payment, fees, and post-tax investment
+            assumptions.
           </p>
         </div>
 
         <div className="flex items-center gap-2.5">
-          <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+          <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             Currency
           </span>
           <Tabs
             value={scenario.currency}
             onValueChange={(value) =>
-              onChange({ ...scenario, currency: value as CurrencyCode })
+              handleCurrencyChange(value as CurrencyCode)
             }
           >
             <TabsList className="h-8">
@@ -335,52 +384,156 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
       <div className="grid gap-5 lg:grid-cols-2">
         <Card className="border-t-2 border-t-rose-500/70 shadow-xs">
           <CardHeader className="pb-4">
-            <div className="flex items-center gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400">
-                <Landmark className="size-4" />
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400">
+                  <Landmark className="size-4" />
+                </div>
+                <div>
+                  <CardTitle className="text-base">Car Loan Details</CardTitle>
+                  <CardDescription className="text-xs">
+                    Reducing-balance EMI, down payment, and fee GST.
+                  </CardDescription>
+                </div>
               </div>
-              <div>
-                <CardTitle className="text-base">Car Loan Details</CardTitle>
-                <CardDescription className="text-xs">
-                  Reducing-balance EMI, interest rate, and upfront fee.
-                </CardDescription>
+
+              <div className="flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5">
+                <Switch
+                  id={`${uid}-fee-gst`}
+                  size="sm"
+                  checked={scenario.loan.feeGstEnabled}
+                  onCheckedChange={(feeGstEnabled) =>
+                    updateLoan({ feeGstEnabled })
+                  }
+                />
+                <Label
+                  htmlFor={`${uid}-fee-gst`}
+                  className="cursor-pointer text-xs font-medium"
+                >
+                  18% GST on Fees
+                </Label>
               </div>
             </div>
           </CardHeader>
 
-          <CardContent className="grid gap-4 sm:grid-cols-2">
-            <NumericField
-              id={`${uid}-loan-amount`}
-              label="Loan Amount"
-              value={scenario.loan.amount}
-              prefix={symbol}
-              commaCurrency={scenario.currency}
-              onCommit={(amount) => updateLoan({ amount })}
-            />
-            <TenureField
-              id={`${uid}-loan-tenure`}
-              label="Loan Tenure"
-              tenureMonths={scenario.loan.tenureMonths}
-              unit={loanUnit}
-              onUnitChange={setLoanUnit}
-              onChangeMonths={(tenureMonths) => updateLoan({ tenureMonths })}
-            />
-            <NumericField
-              id={`${uid}-loan-rate`}
-              label="Interest Rate (p.a.)"
-              value={scenario.loan.interestRate}
-              suffix="%"
-              max={50}
-              onCommit={(interestRate) => updateLoan({ interestRate })}
-            />
-            <NumericField
-              id={`${uid}-loan-fee`}
-              label="Processing Fee"
-              value={scenario.loan.processingFee}
-              prefix={symbol}
-              commaCurrency={scenario.currency}
-              onCommit={(processingFee) => updateLoan({ processingFee })}
-            />
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <NumericField
+                id={`${uid}-loan-amount`}
+                label="Car Price"
+                value={scenario.loan.amount}
+                prefix={symbol}
+                commaCurrency={scenario.currency}
+                helperText={
+                  scenario.loan.downPaymentPercent > 0
+                    ? `Financed principal: ${formatCurrency(financedAmount, scenario.currency)}`
+                    : undefined
+                }
+                onCommit={(amount) => updateLoan({ amount })}
+              />
+              <NumericField
+                id={`${uid}-down-payment`}
+                label="Down Payment"
+                value={scenario.loan.downPaymentPercent}
+                suffix="%"
+                max={80}
+                helperText={
+                  scenario.loan.downPaymentPercent > 0
+                    ? `Upfront cash: ${formatCurrency(scenario.loan.amount - financedAmount, scenario.currency)}`
+                    : '0% (100% financed)'
+                }
+                onCommit={(downPaymentPercent) =>
+                  updateLoan({ downPaymentPercent })
+                }
+              />
+              <TenureField
+                id={`${uid}-loan-tenure`}
+                label="Loan Tenure"
+                tenureMonths={scenario.loan.tenureMonths}
+                unit={loanUnit}
+                onUnitChange={setLoanUnit}
+                onChangeMonths={(tenureMonths) => updateLoan({ tenureMonths })}
+              />
+              <NumericField
+                id={`${uid}-loan-rate`}
+                label="Interest Rate (p.a.)"
+                value={scenario.loan.interestRate}
+                suffix="%"
+                max={50}
+                onCommit={(interestRate) => updateLoan({ interestRate })}
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
+              <NumericField
+                id={`${uid}-loan-fee`}
+                label="Processing Fee"
+                value={scenario.loan.processingFee}
+                prefix={symbol}
+                commaCurrency={scenario.currency}
+                helperText={
+                  scenario.loan.feeGstEnabled && scenario.loan.processingFee > 0
+                    ? `With 18% GST: ${formatCurrency(effectiveFee, scenario.currency)}`
+                    : undefined
+                }
+                onCommit={(processingFee) => updateLoan({ processingFee })}
+              />
+
+              <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <Label
+                    htmlFor={`${uid}-foreclose-toggle`}
+                    className="cursor-pointer text-xs font-medium"
+                  >
+                    Early Foreclosure
+                  </Label>
+                  <Switch
+                    id={`${uid}-foreclose-toggle`}
+                    size="sm"
+                    disabled={scenario.loan.tenureMonths <= 1}
+                    checked={foreclosureActive}
+                    onCheckedChange={(checked) =>
+                      updateLoan({
+                        foreclosureMonth: checked
+                          ? Math.max(
+                              1,
+                              Math.min(
+                                24,
+                                scenario.loan.tenureMonths - 1,
+                              ),
+                            )
+                          : null,
+                      })
+                    }
+                  />
+                </div>
+                {foreclosureActive && (
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <NumericField
+                      id={`${uid}-foreclose-month`}
+                      label="Month"
+                      value={scenario.loan.foreclosureMonth ?? 1}
+                      min={1}
+                      max={Math.max(1, scenario.loan.tenureMonths - 1)}
+                      integerOnly
+                      onCommit={(foreclosureMonth) =>
+                        updateLoan({ foreclosureMonth })
+                      }
+                    />
+                    <NumericField
+                      id={`${uid}-foreclose-penalty`}
+                      label="Penalty"
+                      value={scenario.loan.foreclosurePenaltyPercent}
+                      suffix="%"
+                      max={10}
+                      onCommit={(foreclosurePenaltyPercent) =>
+                        updateLoan({ foreclosurePenaltyPercent })
+                      }
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
           </CardContent>
         </Card>
 
@@ -394,7 +547,7 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                 <div>
                   <CardTitle className="text-base">Investment Details</CardTitle>
                   <CardDescription className="text-xs">
-                    Lump-sum parked cash compounded monthly.
+                    Lump-sum parked cash compounded monthly, post-tax.
                   </CardDescription>
                 </div>
               </div>
@@ -460,7 +613,7 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
               />
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
+            <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
               <NumericField
                 id={`${uid}-inv-rate`}
                 label="Expected Return (p.a.)"
@@ -471,14 +624,15 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
               />
 
               <div className="space-y-1.5">
-                <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                <span className="flex items-center gap-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   <Sparkles className="size-3" />
                   Quick Presets
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {RETURN_PRESETS.map((preset) => {
                     const isActive =
-                      scenario.investment.returnRate === preset.rate
+                      scenario.investment.returnRate === preset.rate &&
+                      scenario.investment.taxMode === preset.taxMode
                     return (
                       <Button
                         key={preset.label}
@@ -487,7 +641,11 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                         size="xs"
                         className="h-8 px-2.5 text-xs"
                         onClick={() =>
-                          updateInvestment({ returnRate: preset.rate })
+                          updateInvestment({
+                            returnRate: preset.rate,
+                            taxMode: preset.taxMode,
+                            taxRate: preset.taxRate,
+                          })
                         }
                       >
                         {preset.label}
@@ -496,6 +654,76 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                   })}
                 </div>
               </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor={`${uid}-tax-mode`}
+                  className="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                >
+                  Tax Treatment
+                </Label>
+                <Select
+                  value={scenario.investment.taxMode}
+                  onValueChange={(value) => {
+                    const taxMode = value as TaxMode
+                    const defaultRate =
+                      taxMode === 'none'
+                        ? 0
+                        : taxMode === 'equity_ltcg'
+                          ? 12.5
+                          : taxMode === 'equity_stcg'
+                            ? 20
+                            : taxMode === 'debt_slab'
+                              ? 30
+                              : scenario.investment.taxRate
+                    updateInvestment({ taxMode, taxRate: defaultRate })
+                  }}
+                >
+                  <SelectTrigger id={`${uid}-tax-mode`} className="h-10 w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No Tax (0%)</SelectItem>
+                    <SelectItem value="equity_ltcg">
+                      Equity LTCG (12.5%)
+                    </SelectItem>
+                    <SelectItem value="equity_stcg">
+                      Equity STCG (20%)
+                    </SelectItem>
+                    <SelectItem value="debt_slab">
+                      FD / Debt Slab (30%)
+                    </SelectItem>
+                    <SelectItem value="custom">Custom Tax Rate</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {(scenario.investment.taxMode === 'debt_slab' ||
+                scenario.investment.taxMode === 'custom') && (
+                <NumericField
+                  id={`${uid}-tax-rate`}
+                  label="Tax Slab / Rate"
+                  value={scenario.investment.taxRate}
+                  suffix="%"
+                  max={50}
+                  onCommit={(taxRate) => updateInvestment({ taxRate })}
+                />
+              )}
+
+              {scenario.investment.taxMode === 'equity_ltcg' && (
+                <NumericField
+                  id={`${uid}-ltcg-exemption`}
+                  label="LTCG Exemption"
+                  value={scenario.investment.ltcgExemption}
+                  prefix={symbol}
+                  commaCurrency={scenario.currency}
+                  onCommit={(ltcgExemption) =>
+                    updateInvestment({ ltcgExemption })
+                  }
+                />
+              )}
             </div>
           </CardContent>
         </Card>

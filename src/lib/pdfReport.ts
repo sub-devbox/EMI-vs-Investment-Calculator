@@ -1,4 +1,8 @@
-import type { ComparisonResult } from '@/lib/calculator'
+import {
+  getEffectiveTaxRate,
+  type ComparisonResult,
+  type TaxMode,
+} from '@/lib/calculator'
 import { formatWithCommas } from '@/lib/format'
 import type { CurrencyCode, ScenarioData } from '@/lib/scenarioJson'
 
@@ -8,6 +12,21 @@ function formatPdfCurrency(amount: number, currency: CurrencyCode): string {
   const prefix =
     currency === 'INR' ? 'Rs. ' : currency === 'USD' ? '$' : 'EUR '
   return `${sign}${prefix}${absFormatted}`
+}
+
+function formatTaxLabel(taxMode: TaxMode, taxRate: number): string {
+  switch (taxMode) {
+    case 'none':
+      return 'No Tax (0%)'
+    case 'equity_ltcg':
+      return 'Equity LTCG (12.5%)'
+    case 'equity_stcg':
+      return 'Equity STCG (20%)'
+    case 'debt_slab':
+      return `FD / Debt Slab (${getEffectiveTaxRate(taxMode, taxRate)}%)`
+    case 'custom':
+      return `Custom (${taxRate}%)`
+  }
 }
 
 /**
@@ -25,8 +44,14 @@ export async function exportPdfReport(
 
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
   const { currency, loan: loanInput, investment: invInput } = scenario
-  const { loan, investment, netProfit, winner, breakEvenReturnRate, sipAlternativeValue } =
-    result
+  const {
+    loan,
+    investment,
+    netProfit,
+    winner,
+    breakEvenReturnRate,
+    sipAlternativeValue,
+  } = result
 
   const pageWidth = doc.internal.pageSize.getWidth()
   let y = 16
@@ -41,8 +66,9 @@ export async function exportPdfReport(
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(107, 114, 128)
+  const taxSummary = formatTaxLabel(invInput.taxMode, invInput.taxRate)
   doc.text(
-    `Generated on ${new Date().toLocaleDateString()} | Currency: ${currency}`,
+    `Generated on ${new Date().toLocaleDateString()} | Currency: ${currency} | Tax: ${taxSummary}`,
     14,
     y,
   )
@@ -52,10 +78,10 @@ export async function exportPdfReport(
   const absNet = formatPdfCurrency(Math.abs(netProfit), currency)
   const verdictText =
     winner === 'loan_invest'
-      ? `Verdict: Loan + Invest wins — makes you ${absNet} richer`
+      ? `Verdict: Loan + Invest wins — ${absNet} post-tax advantage`
       : winner === 'cash'
-        ? `Verdict: Paying Cash wins — saves you ${absNet}`
-        : 'Verdict: Break-even — both options cost roughly the same'
+        ? `Verdict: Paying Cash + SIP wins — saves ${absNet} post-tax`
+        : 'Verdict: Break-even — both options yield roughly the same outcome'
 
   const bannerFill: [number, number, number] =
     winner === 'loan_invest'
@@ -79,68 +105,80 @@ export async function exportPdfReport(
   doc.text(verdictText, 18, y + 6.5)
 
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(9)
+  doc.setFontSize(8.5)
   doc.setTextColor(55, 65, 81)
   const breakEvenLabel =
     breakEvenReturnRate !== null
-      ? `Break-even return: ${breakEvenReturnRate.toFixed(2)}% p.a.`
-      : 'Break-even return: N/A'
+      ? `Post-tax break-even return: ${breakEvenReturnRate.toFixed(2)}% p.a.`
+      : 'Post-tax break-even return: N/A'
   doc.text(
-    `${breakEvenLabel}  |  Cash + Saved EMI SIP: ${formatPdfCurrency(sipAlternativeValue, currency)}`,
+    `${breakEvenLabel}  |  Cash + Saved EMI SIP (Post-Tax): ${formatPdfCurrency(sipAlternativeValue, currency)}`,
     18,
     y + 12.5,
   )
 
   y += 22
 
-  // Parameters & Key Metrics side-by-side summary table
+  const feeLabel = loanInput.feeGstEnabled
+    ? `${formatPdfCurrency(loan.effectiveFee, currency)} (incl. 18% GST)`
+    : formatPdfCurrency(loan.effectiveFee, currency)
+
+  const foreclosureLabel =
+    loanInput.foreclosureMonth !== null
+      ? `Month ${loanInput.foreclosureMonth} (${loanInput.foreclosurePenaltyPercent}% penalty)`
+      : 'Full tenure'
+
+  // Parameters & Key Metrics side-by-side summary table (182mm total width)
   autoTable(doc, {
     startY: y,
+    margin: { left: 14, right: 14 },
     head: [['Input Parameters', 'Value', 'Key Financial Metrics', 'Value']],
     body: [
       [
-        'Loan Amount',
-        formatPdfCurrency(loanInput.amount, currency),
+        'Car Price / Down Payment',
+        `${formatPdfCurrency(loan.carPrice, currency)} (${loanInput.downPaymentPercent}%)`,
         'Monthly EMI',
         formatPdfCurrency(loan.emi, currency),
       ],
       [
-        'Loan Tenure',
-        `${loanInput.tenureMonths} months (${(loanInput.tenureMonths / 12).toFixed(1)} yrs)`,
-        'Total Interest + Fee',
+        'Loan Principal & Tenure',
+        `${formatPdfCurrency(loan.loanPrincipal, currency)} / ${loanInput.tenureMonths}m`,
+        'Total Interest + Fees',
         formatPdfCurrency(loan.totalCost, currency),
       ],
       [
-        'Loan Interest Rate',
-        `${loanInput.interestRate}% p.a.`,
+        'Interest Rate & Foreclosure',
+        `${loanInput.interestRate}% p.a. | ${foreclosureLabel}`,
         'Total Loan Outflow',
         formatPdfCurrency(loan.totalPayment, currency),
       ],
       [
         'Processing Fee',
-        formatPdfCurrency(loanInput.processingFee, currency),
-        'Investment Final Value',
-        formatPdfCurrency(investment.futureValue, currency),
+        feeLabel,
+        'Post-Tax Lump-Sum Corpus',
+        formatPdfCurrency(investment.postTaxFutureValue, currency),
       ],
       [
-        'Investment Amount',
-        formatPdfCurrency(invInput.amount, currency),
-        'Investment Gain',
-        `+${formatPdfCurrency(investment.totalGain, currency)}`,
+        'Investment & Return',
+        `${formatPdfCurrency(invInput.amount, currency)} @ ${invInput.returnRate}% (${invInput.tenureMonths}m)`,
+        'Post-Tax Lump-Sum Gain',
+        `+${formatPdfCurrency(investment.postTaxGain, currency)}`,
       ],
       [
-        'Investment Tenure & Return',
-        `${invInput.tenureMonths}m @ ${invInput.returnRate}% p.a.`,
-        'Net Profit (Advantage)',
+        'Tax Treatment',
+        taxSummary,
+        'Net Advantage (Post-Tax)',
         `${netProfit > 0 ? '+' : ''}${formatPdfCurrency(netProfit, currency)}`,
       ],
     ],
     theme: 'grid',
-    styles: { fontSize: 8.5, cellPadding: 2.5 },
+    styles: { fontSize: 8, cellPadding: 2.2, valign: 'top' },
     headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold' },
     columnStyles: {
-      1: { halign: 'right', fontStyle: 'bold' },
-      3: { halign: 'right', fontStyle: 'bold' },
+      0: { cellWidth: 42 },
+      1: { cellWidth: 49, halign: 'right', fontStyle: 'bold' },
+      2: { cellWidth: 45 },
+      3: { cellWidth: 46, halign: 'right', fontStyle: 'bold' },
     },
   })
 
@@ -148,21 +186,23 @@ export async function exportPdfReport(
     (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable
       ?.finalY ?? y + 50
 
-  // Yearly Breakdown Table
+  // Yearly Breakdown Table (182mm total width)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(11)
   doc.setTextColor(17, 24, 39)
-  doc.text('Year-by-Year Breakdown', 14, afterSummaryY + 8)
+  doc.text('Year-by-Year Breakdown (Post-Tax)', 14, afterSummaryY + 8)
 
   autoTable(doc, {
     startY: afterSummaryY + 11,
+    margin: { left: 14, right: 14 },
+    rowPageBreak: 'avoid',
     head: [
       [
         'Year',
-        'Investment Corpus',
-        'Investment Gain',
+        'Post-Tax Corpus',
+        'Post-Tax Gain',
         'Loan Outflow',
-        'Loan Cost (Int+Fee)',
+        'Loan Cost',
         'Saved EMI SIP',
       ],
     ],
@@ -175,14 +215,15 @@ export async function exportPdfReport(
       formatPdfCurrency(row.sipCorpus, currency),
     ]),
     theme: 'striped',
-    styles: { fontSize: 8.5, cellPadding: 2.2 },
+    styles: { fontSize: 8, cellPadding: 2, valign: 'top' },
     headStyles: { fillColor: [30, 41, 59], textColor: 255 },
     columnStyles: {
-      1: { halign: 'right' },
-      2: { halign: 'right' },
-      3: { halign: 'right' },
-      4: { halign: 'right' },
-      5: { halign: 'right' },
+      0: { cellWidth: 20 },
+      1: { cellWidth: 33, halign: 'right' },
+      2: { cellWidth: 31, halign: 'right' },
+      3: { cellWidth: 33, halign: 'right' },
+      4: { cellWidth: 32, halign: 'right' },
+      5: { cellWidth: 33, halign: 'right' },
     },
   })
 
@@ -190,7 +231,7 @@ export async function exportPdfReport(
     (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable
       ?.finalY ?? afterSummaryY + 60
 
-  // Monthly Breakdown Table (starts on new page if little space left)
+  // Monthly Breakdown Table (182mm total width, fixed widths prevent cell wrapping/swapping)
   let monthlyStartY = afterYearlyY + 10
   if (monthlyStartY > 235) {
     doc.addPage()
@@ -200,19 +241,21 @@ export async function exportPdfReport(
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(11)
   doc.setTextColor(17, 24, 39)
-  doc.text('Month-by-Month Breakdown', 14, monthlyStartY)
+  doc.text('Month-by-Month Breakdown (Post-Tax)', 14, monthlyStartY)
 
   autoTable(doc, {
     startY: monthlyStartY + 3,
+    margin: { left: 14, right: 14 },
+    rowPageBreak: 'avoid',
     head: [
       [
-        'Month',
-        'Investment Corpus',
-        'Investment Gain',
+        'Mo',
+        'Inv. Corpus',
+        'Inv. Gain',
         'Loan Outflow',
         'Loan Cost',
-        'Remaining Loan',
-        'Saved EMI SIP',
+        'Rem. Loan',
+        'Saved SIP',
       ],
     ],
     body: result.monthlyTimeline.map((row) => [
@@ -225,15 +268,21 @@ export async function exportPdfReport(
       formatPdfCurrency(row.sipCorpus, currency),
     ]),
     theme: 'striped',
-    styles: { fontSize: 7.5, cellPadding: 1.8 },
-    headStyles: { fillColor: [30, 41, 59], textColor: 255 },
+    styles: {
+      fontSize: 7.5,
+      cellPadding: 1.5,
+      valign: 'top',
+      overflow: 'linebreak',
+    },
+    headStyles: { fillColor: [30, 41, 59], textColor: 255, valign: 'middle' },
     columnStyles: {
-      1: { halign: 'right' },
-      2: { halign: 'right' },
-      3: { halign: 'right' },
-      4: { halign: 'right' },
-      5: { halign: 'right' },
-      6: { halign: 'right' },
+      0: { cellWidth: 14 },
+      1: { cellWidth: 28, halign: 'right' },
+      2: { cellWidth: 27, halign: 'right' },
+      3: { cellWidth: 28, halign: 'right' },
+      4: { cellWidth: 27, halign: 'right' },
+      5: { cellWidth: 29, halign: 'right' },
+      6: { cellWidth: 29, halign: 'right' },
     },
   })
 

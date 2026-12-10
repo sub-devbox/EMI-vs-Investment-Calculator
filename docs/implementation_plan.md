@@ -163,3 +163,40 @@ Before starting implementation, confirm:
   - Input changes dynamically update KPIs and both charts.
   - Downloading a JSON file produces valid JSON; uploading it restores all fields accurately.
   - Responsive layout works cleanly on desktop and mobile viewports.
+
+---
+
+## v2 Enhancement Plan: Financial Accuracy, Tax/GST Modeling & PDF Layout Fixes
+
+### 1. True Cash-Flow Net Advantage Formula (`src/lib/calculator.ts`)
+- **Problem**: `Investment Gain - (Total Interest + Fee)` ignores the opportunity cost of paying the monthly EMI out of pocket. At `Loan Rate == Investment Return`, it falsely reports a profit.
+- **Fix**: Compare equal cash-flow horizons:
+  - **Loan + Invest**: Invest parked lump-sum `I`, pay `Effective Fee` (`Fee + 18% GST` if enabled) upfront, and pay monthly `EMI`.
+  - **Pay Cash + Saved EMI SIP**: Pay cash upfront, invest the saved monthly `EMI` into a SIP at the same return & tax treatment.
+  - **Net Advantage**: `Post-Tax Lump-Sum Corpus − Post-Tax Saved-EMI SIP Corpus − Effective Fee` (plus any down-payment adjustment when `Loan Amount < Car Price`).
+  - **Break-Even Return Rate**: Solve via binary search for the pre-tax annual return rate where `Net Advantage == 0` on a **post-tax** basis.
+
+### 2. Tax Drag & Asset Type Modeling (`src/lib/calculator.ts`, `InputPanel.tsx`)
+- Add **Asset / Tax Preset** selector in Investment Details:
+  - `No Tax (0%)`
+  - `Equity LTCG (12.5%)` (with optional ₹1.25L annual exemption for `INR` or flat `12.5%` on gains)
+  - `Equity STCG (20%)`
+  - `FD / Debt Slab (30%)`
+  - `Custom Tax %`
+- Apply tax drag to both Lump-Sum and Saved-EMI SIP gains so all KPIs, charts, and break-even rates reflect **post-tax** reality.
+
+### 3. Processing Fee & 18% GST (`src/lib/calculator.ts`, `InputPanel.tsx`)
+- Add an **18% GST on Fees** switch (defaulting ON for `INR`, toggleable).
+- Compute `effectiveFee = processingFee * (feeGstEnabled ? 1.18 : 1)` and display the GST-inclusive fee clearly in KPIs, breakdown tables, and PDF.
+
+### 4. Down Payment % (LTV) & Early Foreclosure (`src/lib/calculator.ts`, `InputPanel.tsx`)
+- **Down Payment %**: Optional `Down Payment %` (0%–80%, default `0%`) alongside `Car Price` / `Loan Amount` so users can model standard 10%–20% down payments.
+- **Early Foreclosure**: Optional `Foreclosure Month` (e.g., close loan early at month 24) + `Foreclosure Penalty %` (+ 18% GST if enabled), stopping EMIs early and paying off remaining principal + penalty.
+
+### 5. PDF Table Column Width & Pagination Fix (`src/lib/pdfReport.ts`)
+- Set explicit fixed `cellWidth`s summing to `182mm` (A4 `210mm` minus `28mm` margins) on the 7-column Month-by-Month table (`Month: 14`, `Inv Corpus: 29`, `Inv Gain: 26`, `Loan Outflow: 29`, `Loan Cost: 27`, `Rem. Loan: 28`, `Saved SIP: 29`).
+- Set `valign: 'top'`, `rowPageBreak: 'avoid'`, and `fontSize: 7.5` with `cellPadding: 1.5` so values never wrap or visually swap across pages.
+- Include Tax Mode, Fee + GST, Down Payment, and Foreclosure parameters in the PDF summary table.
+
+### 6. Backward-Compatible JSON Schema (`src/lib/scenarioJson.ts`)
+- Support importing existing `version: 1` JSON files (filling defaults for new optional fields) alongside `version: 2` exports.
