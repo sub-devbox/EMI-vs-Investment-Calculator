@@ -18,9 +18,9 @@ The app will take **Loan** inputs (amount, tenure, interest rate, processing fee
 > - Deploys for free in ~1 minute on **Cloudflare Pages**, **Vercel**, **Netlify**, or **GitHub Pages**.
 
 - **Framework**: React 19 + TypeScript + Vite
-- **Styling**: Modern CSS / Tailwind CSS (clean, responsive, dark/light mode support)
-- **Charts**: `recharts` (responsive, interactive tooltips, zero-config React components)
-- **Icons**: `lucide-react`
+- **Styling & UI Components**: Tailwind CSS + **shadcn/ui** (Radix-based accessible primitives, CSS variable theming, dark/light mode support)
+- **Charts**: `recharts` (works seamlessly with shadcn/ui `Chart` components, responsive, interactive tooltips)
+- **Icons**: `lucide-react` (shadcn/ui default icon set)
 - **Testing**: `vitest` for financial math & JSON validation unit tests
 
 ---
@@ -58,9 +58,11 @@ Let:
 ## Proposed Changes
 
 ### 1. Project Scaffolding & Tooling
-#### [NEW] `package.json`, `vite.config.ts`, `tsconfig.json`, `index.html`
+#### [NEW] `package.json`, `vite.config.ts`, `tsconfig.json`, `index.html`, `components.json`
 - Initialize a clean Vite + React + TypeScript project in `d:\Coding\AI-Coding\Antigravity\EMI-vs-Investment-Calculator`.
+- Configure Tailwind CSS, `@/` path aliases, and **shadcn/ui** (`npx shadcn@latest init`).
 - Add `recharts`, `lucide-react`, and `vitest`.
+- Install core shadcn/ui primitives: `card`, `input`, `label`, `button`, `badge`, `select`, `tabs`, `table`, `collapsible`, `tooltip`, `separator`, `chart`.
 
 ---
 
@@ -96,26 +98,31 @@ Let:
 ---
 
 ### 3. User Interface (`src/components/` & `src/App.tsx`)
-Following **Modern Web Guidance** best practices for accessible forms, color contrast, dark/light mode, and responsive layout:
+Built with **shadcn/ui** and **Tailwind CSS**, following **Modern Web Guidance** best practices for accessible forms, color contrast, dark/light mode, and responsive layout:
 
 #### [NEW] `src/components/InputPanel.tsx`
-- **Loan Inputs**: Amount, Tenure (with Years/Months toggle), Interest Rate (%), Processing Fee.
-- **Investment Inputs**: Amount (with a one-click **"Match Loan"** button), Tenure (with Years/Months toggle), Expected Return (%) + quick-fill preset chips (`FD 7%`, `Debt 9%`, `Mutual Fund 12%`, `Stocks 15%`).
-- **Currency Selector**: `₹ INR`, `$ USD`, `€ EUR`.
+- Uses shadcn/ui `Card`, `Label`, `Input`, `Button`, `Tabs` (or segmented toggle), and `Select`.
+- **Loan Inputs**: Amount, Tenure (with Years/Months `Tabs` toggle), Interest Rate (%), Processing Fee.
+- **Investment Inputs**: Amount (with a one-click **"Match Loan"** `Button`), Tenure (with Years/Months `Tabs` toggle), Expected Return (%) + quick-fill preset `Button`/`Badge` chips (`FD 7%`, `Debt 9%`, `Mutual Fund 12%`, `Stocks 15%`).
+- **Currency Selector**: shadcn/ui `Select` with `₹ INR`, `$ USD`, `€ EUR`.
 
 #### [NEW] `src/components/ResultsSummary.tsx`
-- **Verdict Banner**: Clearly states which option wins and by how much (e.g., *"Loan + Invest makes you ₹1,84,210 richer"* or *"Paying Cash saves you ₹42,500"*).
-- **KPI Cards**: Monthly EMI, Total Interest + Fee, Investment Final Value & Profit, Net Profit.
+- Uses shadcn/ui `Card` and `Badge` components.
+- **Verdict Banner**: Prominent `Card` + `Badge` clearly stating which option wins and by how much (e.g., *"Loan + Invest makes you ₹1,84,210 richer"* or *"Paying Cash saves you ₹42,500"*).
+- **KPI Cards**: Responsive grid of `Card`s for Monthly EMI, Total Interest + Fee, Investment Final Value & Profit, Net Profit.
 
 #### [NEW] `src/components/ComparisonCharts.tsx`
+- Uses `recharts` with shadcn/ui `Card`, `ChartContainer`, `ChartTooltip`, `Collapsible`, and `Table`.
 - **Chart 1 (Timeline Area/Line Chart)**: Year-by-year **Investment Corpus** vs. **Cumulative Loan Outflow** (Principal + Interest + Fee).
 - **Chart 2 (Summary Bar Chart)**: Side-by-side comparison of **Loan Interest + Fee Cost** vs. **Investment Gain** vs. **Net Profit**.
-- **Year-by-Year Breakdown Table**: Collapsible/scrollable table for exact numbers.
+- **Year-by-Year Breakdown Table**: shadcn/ui `Collapsible` + `Table` for exact numbers.
 
 #### [NEW] `src/components/ScenarioActions.tsx`
+- Uses shadcn/ui `Button` variants (`default`, `outline`, `ghost`) and a drag-and-drop dropzone.
 - **Download JSON** button (exports current inputs as `.json`).
 - **Upload JSON** button / drag-and-drop zone (restores inputs from a `.json` file).
 - **Reset to Defaults** button.
+- **Theme Toggle**: Light/Dark mode switch in the header using shadcn/ui CSS variables.
 
 ---
 
@@ -135,7 +142,7 @@ Because the Vite build (`npm run build`) outputs pure static HTML/CSS/JS in `dis
 ## Open Questions / User Review
 
 Before starting implementation, confirm:
-1. **Tech Stack**: Vite + React + TypeScript.
+1. **Tech Stack**: Vite + React + TypeScript + Tailwind CSS + shadcn/ui.
 2. **Currency Default**: INR (₹) with USD/EUR switcher.
 3. **EMI SIP Comparison**: Whether to include the secondary "Pay Cash + Invest Monthly EMI as SIP" comparison alongside the direct Lump-Sum vs. Loan Interest profit.
 
