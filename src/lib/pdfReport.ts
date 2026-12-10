@@ -4,14 +4,12 @@ import {
   type TaxMode,
 } from '@/lib/calculator'
 import { formatWithCommas } from '@/lib/format'
-import type { CurrencyCode, ScenarioData } from '@/lib/scenarioJson'
+import type { ScenarioData } from '@/lib/scenarioJson'
 
-function formatPdfCurrency(amount: number, currency: CurrencyCode): string {
+function formatPdfCurrency(amount: number): string {
   const sign = amount < 0 ? '-' : ''
-  const absFormatted = formatWithCommas(Math.abs(Math.round(amount)), currency, 0)
-  const prefix =
-    currency === 'INR' ? 'Rs. ' : currency === 'USD' ? '$' : 'EUR '
-  return `${sign}${prefix}${absFormatted}`
+  const absFormatted = formatWithCommas(Math.abs(Math.round(amount)), 0)
+  return `${sign}Rs. ${absFormatted}`
 }
 
 function formatTaxLabel(
@@ -89,7 +87,7 @@ export async function exportPdfReport(
 
   // Verdict banner
   y += 6
-  const absNet = formatPdfCurrency(Math.abs(netProfit), currency)
+  const absNet = formatPdfCurrency(Math.abs(netProfit))
   const verdictText =
     winner === 'loan_invest'
       ? `Verdict: Loan + Invest wins — ${absNet} post-tax advantage`
@@ -130,7 +128,7 @@ export async function exportPdfReport(
       ? `Loan IRR: ${loan.effectiveIrrRate.toFixed(2)}%`
       : 'Loan IRR: N/A'
   doc.text(
-    `${breakEvenLabel}  |  ${irrLabel}  |  Path A SIP: ${formatPdfCurrency(sipAlternativeValue, currency)}`,
+    `${breakEvenLabel}  |  ${irrLabel}  |  Path A SIP: ${formatPdfCurrency(sipAlternativeValue)}`,
     18,
     y + 12.5,
   )
@@ -144,7 +142,7 @@ export async function exportPdfReport(
     doc.setFontSize(8.5)
     doc.setTextColor(146, 64, 14)
     doc.text(
-      `Liquidity Breach in Path A: Cash reserve drops to ${formatPdfCurrency(result.liquidity.cashRemainingAfterPurchase, currency)} (short by ${formatPdfCurrency(result.liquidity.shortfall, currency)}).`,
+      `Liquidity Breach in Path A: Cash reserve drops to ${formatPdfCurrency(result.liquidity.cashRemainingAfterPurchase)} (short by ${formatPdfCurrency(result.liquidity.shortfall)}).`,
       18,
       y + 6.5,
     )
@@ -152,8 +150,8 @@ export async function exportPdfReport(
   }
 
   const feeLabel = loanInput.feeGstEnabled
-    ? `${formatPdfCurrency(loan.effectiveFee, currency)} (incl. 18% GST)`
-    : formatPdfCurrency(loan.effectiveFee, currency)
+    ? `${formatPdfCurrency(loan.effectiveFee)} (incl. 18% GST)`
+    : formatPdfCurrency(loan.effectiveFee)
 
   const foreclosureLabel =
     loanInput.foreclosureMonth !== null
@@ -168,39 +166,39 @@ export async function exportPdfReport(
     body: [
       [
         'Purchase Price / Down Pmt',
-        `${formatPdfCurrency(loan.carPrice, currency)} (${loanInput.downPaymentPercent}%)`,
+        `${formatPdfCurrency(loan.carPrice)} (${loanInput.downPaymentPercent}%)`,
         'Monthly EMI',
-        formatPdfCurrency(loan.emi, currency),
+        formatPdfCurrency(loan.emi),
       ],
       [
         'Loan Principal & Tenure',
-        `${formatPdfCurrency(loan.loanPrincipal, currency)} / ${loanInput.tenureMonths}m`,
+        `${formatPdfCurrency(loan.loanPrincipal)} / ${loanInput.tenureMonths}m`,
         'Total Interest + Fees',
-        formatPdfCurrency(loan.totalCost, currency),
+        formatPdfCurrency(loan.totalCost),
       ],
       [
         'Interest Rate & Foreclosure',
         `${loanInput.interestRate}% p.a. | ${foreclosureLabel}`,
         'Total Loan Outflow',
-        formatPdfCurrency(loan.totalPayment, currency),
+        formatPdfCurrency(loan.totalPayment),
       ],
       [
         'Processing Fee',
         feeLabel,
         'Post-Tax Lump-Sum Corpus',
-        formatPdfCurrency(investment.postTaxFutureValue, currency),
+        formatPdfCurrency(investment.postTaxFutureValue),
       ],
       [
         'Investment & Return',
-        `${formatPdfCurrency(invInput.amount, currency)} @ ${invInput.returnRate}% (${invInput.tenureMonths}m)`,
+        `${formatPdfCurrency(invInput.amount)} @ ${invInput.returnRate}% (${invInput.tenureMonths}m)`,
         'Post-Tax Lump-Sum Gain',
-        `+${formatPdfCurrency(investment.postTaxGain, currency)}`,
+        `+${formatPdfCurrency(investment.postTaxGain)}`,
       ],
       [
         'Tax Treatment',
         taxSummary,
         'Net Advantage (Post-Tax)',
-        `${netProfit > 0 ? '+' : ''}${formatPdfCurrency(netProfit, currency)}`,
+        `${netProfit > 0 ? '+' : ''}${formatPdfCurrency(netProfit)}`,
       ],
     ],
     theme: 'grid',
@@ -240,11 +238,11 @@ export async function exportPdfReport(
     ],
     body: result.timeline.map((row) => [
       `Year ${row.year}`,
-      formatPdfCurrency(row.investmentCorpus, currency),
-      `+${formatPdfCurrency(row.investmentGain, currency)}`,
-      formatPdfCurrency(row.cumulativeLoanOutflow, currency),
-      formatPdfCurrency(row.loanCostToDate, currency),
-      formatPdfCurrency(row.sipCorpus, currency),
+      formatPdfCurrency(row.investmentCorpus),
+      `+${formatPdfCurrency(row.investmentGain)}`,
+      formatPdfCurrency(row.cumulativeLoanOutflow),
+      formatPdfCurrency(row.loanCostToDate),
+      formatPdfCurrency(row.sipCorpus),
     ]),
     theme: 'striped',
     styles: { fontSize: 8, cellPadding: 2, valign: 'top' },
@@ -292,12 +290,12 @@ export async function exportPdfReport(
     ],
     body: result.monthlyTimeline.map((row) => [
       `M${row.month}`,
-      formatPdfCurrency(row.investmentCorpus, currency),
-      `+${formatPdfCurrency(row.investmentGain, currency)}`,
-      formatPdfCurrency(row.cumulativeLoanOutflow, currency),
-      formatPdfCurrency(row.loanCostToDate, currency),
-      formatPdfCurrency(row.remainingLoanBalance, currency),
-      formatPdfCurrency(row.sipCorpus, currency),
+      formatPdfCurrency(row.investmentCorpus),
+      `+${formatPdfCurrency(row.investmentGain)}`,
+      formatPdfCurrency(row.cumulativeLoanOutflow),
+      formatPdfCurrency(row.loanCostToDate),
+      formatPdfCurrency(row.remainingLoanBalance),
+      formatPdfCurrency(row.sipCorpus),
     ]),
     theme: 'striped',
     styles: {

@@ -42,11 +42,9 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { ComparisonResult } from '@/lib/calculator'
 import { formatCompactCurrency, formatCurrency } from '@/lib/format'
-import type { CurrencyCode } from '@/lib/scenarioJson'
 
 interface ComparisonChartsProps {
   result: ComparisonResult
-  currency: CurrencyCode
 }
 
 const timelineChartConfig = {
@@ -71,7 +69,7 @@ const summaryChartConfig = {
   },
 } satisfies ChartConfig
 
-export function ComparisonCharts({ result, currency }: ComparisonChartsProps) {
+export function ComparisonCharts({ result }: ComparisonChartsProps) {
   const [tableOpen, setTableOpen] = useState(false)
   const [tableGranularity, setTableGranularity] = useState<'yearly' | 'monthly'>('yearly')
 
@@ -137,14 +135,14 @@ export function ComparisonCharts({ result, currency }: ComparisonChartsProps) {
                   axisLine={false}
                   width={68}
                   tickFormatter={(v: number) =>
-                    formatCompactCurrency(v, currency)
+                    formatCompactCurrency(v)
                   }
                 />
                 <ChartTooltip
                   content={
                     <ChartTooltipContent
                       formatter={(value) =>
-                        formatCurrency(Number(value), currency)
+                        formatCurrency(Number(value))
                       }
                     />
                   }
@@ -208,14 +206,14 @@ export function ComparisonCharts({ result, currency }: ComparisonChartsProps) {
                   axisLine={false}
                   width={68}
                   tickFormatter={(v: number) =>
-                    formatCompactCurrency(v, currency)
+                    formatCompactCurrency(v)
                   }
                 />
                 <ChartTooltip
                   content={
                     <ChartTooltipContent
                       formatter={(value) =>
-                        formatCurrency(Number(value), currency)
+                        formatCurrency(Number(value))
                       }
                     />
                   }
@@ -328,19 +326,19 @@ export function ComparisonCharts({ result, currency }: ComparisonChartsProps) {
                               Year {row.year}
                             </TableCell>
                             <TableCell className="text-right tabular-nums">
-                              {formatCurrency(row.investmentCorpus, currency)}
+                              {formatCurrency(row.investmentCorpus)}
                             </TableCell>
                             <TableCell className="text-right text-emerald-600 tabular-nums dark:text-emerald-400">
-                              +{formatCurrency(row.investmentGain, currency)}
+                              +{formatCurrency(row.investmentGain)}
                             </TableCell>
                             <TableCell className="text-right tabular-nums">
-                              {formatCurrency(row.cumulativeLoanOutflow, currency)}
+                              {formatCurrency(row.cumulativeLoanOutflow)}
                             </TableCell>
                             <TableCell className="text-right text-rose-600 tabular-nums dark:text-rose-400">
-                              {formatCurrency(row.loanCostToDate, currency)}
+                              {formatCurrency(row.loanCostToDate)}
                             </TableCell>
                             <TableCell className="text-right tabular-nums">
-                              {formatCurrency(row.sipCorpus, currency)}
+                              {formatCurrency(row.sipCorpus)}
                             </TableCell>
                           </TableRow>
                         ))
@@ -350,22 +348,22 @@ export function ComparisonCharts({ result, currency }: ComparisonChartsProps) {
                               Month {row.month}
                             </TableCell>
                             <TableCell className="text-right tabular-nums">
-                              {formatCurrency(row.investmentCorpus, currency)}
+                              {formatCurrency(row.investmentCorpus)}
                             </TableCell>
                             <TableCell className="text-right text-emerald-600 tabular-nums dark:text-emerald-400">
-                              +{formatCurrency(row.investmentGain, currency)}
+                              +{formatCurrency(row.investmentGain)}
                             </TableCell>
                             <TableCell className="text-right tabular-nums">
-                              {formatCurrency(row.cumulativeLoanOutflow, currency)}
+                              {formatCurrency(row.cumulativeLoanOutflow)}
                             </TableCell>
                             <TableCell className="text-right text-rose-600 tabular-nums dark:text-rose-400">
-                              {formatCurrency(row.loanCostToDate, currency)}
+                              {formatCurrency(row.loanCostToDate)}
                             </TableCell>
                             <TableCell className="text-right tabular-nums">
-                              {formatCurrency(row.remainingLoanBalance, currency)}
+                              {formatCurrency(row.remainingLoanBalance)}
                             </TableCell>
                             <TableCell className="text-right tabular-nums">
-                              {formatCurrency(row.sipCorpus, currency)}
+                              {formatCurrency(row.sipCorpus)}
                             </TableCell>
                           </TableRow>
                         ))}
@@ -404,19 +402,19 @@ export function ComparisonCharts({ result, currency }: ComparisonChartsProps) {
                           Year {row.year}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
-                          {formatCurrency(row.investmentCorpus, currency)}
+                          {formatCurrency(row.investmentCorpus)}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
-                          +{formatCurrency(row.investmentGain, currency)}
+                          +{formatCurrency(row.investmentGain)}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
-                          {formatCurrency(row.cumulativeLoanOutflow, currency)}
+                          {formatCurrency(row.cumulativeLoanOutflow)}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
-                          {formatCurrency(row.loanCostToDate, currency)}
+                          {formatCurrency(row.loanCostToDate)}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
-                          {formatCurrency(row.sipCorpus, currency)}
+                          {formatCurrency(row.sipCorpus)}
                         </TableCell>
                       </TableRow>
                     ))}

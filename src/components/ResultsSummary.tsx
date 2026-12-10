@@ -20,14 +20,12 @@ import {
 } from '@/components/ui/tooltip'
 import type { ComparisonResult } from '@/lib/calculator'
 import { formatCurrency } from '@/lib/format'
-import type { CurrencyCode } from '@/lib/scenarioJson'
 
 interface ResultsSummaryProps {
   result: ComparisonResult
-  currency: CurrencyCode
 }
 
-export function ResultsSummary({ result, currency }: ResultsSummaryProps) {
+export function ResultsSummary({ result }: ResultsSummaryProps) {
   const {
     loan,
     investment,
@@ -38,7 +36,7 @@ export function ResultsSummary({ result, currency }: ResultsSummaryProps) {
     liquidity,
   } = result
 
-  const absNet = formatCurrency(Math.abs(netProfit), currency)
+  const absNet = formatCurrency(Math.abs(netProfit))
 
   const verdictConfig =
     winner === 'loan_invest'
@@ -106,7 +104,7 @@ export function ResultsSummary({ result, currency }: ResultsSummaryProps) {
             <span>
               Cash + Saved EMI SIP (Post-Tax):{' '}
               <strong className="font-medium text-foreground tabular-nums">
-                {formatCurrency(sipAlternativeValue, currency)}
+                {formatCurrency(sipAlternativeValue)}
               </strong>
             </span>
             <Tooltip>
@@ -140,15 +138,15 @@ export function ResultsSummary({ result, currency }: ResultsSummaryProps) {
             <p className="text-xs opacity-90">
               Paying cash upfront leaves{' '}
               <strong className="tabular-nums">
-                {formatCurrency(liquidity.cashRemainingAfterPurchase, currency)}
+                {formatCurrency(liquidity.cashRemainingAfterPurchase)}
               </strong>{' '}
               in reserves—short of your{' '}
               <strong className="tabular-nums">
-                {formatCurrency(liquidity.liquidityBuffer, currency)}
+                {formatCurrency(liquidity.liquidityBuffer)}
               </strong>{' '}
               safety buffer by{' '}
               <strong className="tabular-nums">
-                {formatCurrency(liquidity.shortfall, currency)}
+                {formatCurrency(liquidity.shortfall)}
               </strong>
               .
             </p>
@@ -161,11 +159,11 @@ export function ResultsSummary({ result, currency }: ResultsSummaryProps) {
           <CardHeader className="pb-1">
             <CardDescription>Monthly EMI</CardDescription>
             <CardTitle className="text-2xl tabular-nums">
-              {formatCurrency(loan.emi, currency)}
+              {formatCurrency(loan.emi)}
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground tabular-nums">
-            Total loan paid: {formatCurrency(loan.totalPayment, currency)}
+            Total loan paid: {formatCurrency(loan.totalPayment)}
           </CardContent>
         </Card>
 
@@ -173,14 +171,13 @@ export function ResultsSummary({ result, currency }: ResultsSummaryProps) {
           <CardHeader className="pb-1">
             <CardDescription>Total Interest + Fees</CardDescription>
             <CardTitle className="text-2xl text-rose-600 tabular-nums dark:text-rose-400">
-              {formatCurrency(loan.totalCost, currency)}
+              {formatCurrency(loan.totalCost)}
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground tabular-nums">
-            Interest: {formatCurrency(loan.totalInterest, currency)} + Fees:{' '}
+            Interest: {formatCurrency(loan.totalInterest)} + Fees:{' '}
             {formatCurrency(
               loan.effectiveFee + loan.foreclosurePenalty,
-              currency,
             )}
           </CardContent>
         </Card>
@@ -189,13 +186,13 @@ export function ResultsSummary({ result, currency }: ResultsSummaryProps) {
           <CardHeader className="pb-1">
             <CardDescription>Post-Tax Investment Value</CardDescription>
             <CardTitle className="text-2xl text-emerald-600 tabular-nums dark:text-emerald-400">
-              {formatCurrency(investment.postTaxFutureValue, currency)}
+              {formatCurrency(investment.postTaxFutureValue)}
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground tabular-nums">
-            Post-tax gain: +{formatCurrency(investment.postTaxGain, currency)}
+            Post-tax gain: +{formatCurrency(investment.postTaxGain)}
             {investment.taxAmount > 0 &&
-              ` (Tax: ${formatCurrency(investment.taxAmount, currency)})`}
+              ` (Tax: ${formatCurrency(investment.taxAmount)})`}
           </CardContent>
         </Card>
 
@@ -212,7 +209,7 @@ export function ResultsSummary({ result, currency }: ResultsSummaryProps) {
               }`}
             >
               {netProfit > 0 ? '+' : ''}
-              {formatCurrency(netProfit, currency)}
+              {formatCurrency(netProfit)}
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">

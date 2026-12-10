@@ -2,7 +2,7 @@ import type { InvestmentInput, LoanInput, TaxMode } from '@/lib/calculator'
 
 export const SCENARIO_SCHEMA_VERSION = 2 as const
 
-export const SUPPORTED_CURRENCIES = ['INR', 'USD', 'EUR'] as const
+export const SUPPORTED_CURRENCIES = ['INR'] as const
 export type CurrencyCode = (typeof SUPPORTED_CURRENCIES)[number]
 
 export const SUPPORTED_TAX_MODES: readonly TaxMode[] = [
@@ -147,7 +147,7 @@ export function parseScenarioJson(rawText: string): ParseScenarioResult {
   ) {
     return {
       ok: false,
-      error: `Unsupported currency "${String(parsed.currency)}". Supported: ${SUPPORTED_CURRENCIES.join(', ')}.`,
+      error: `Unsupported currency "${String(parsed.currency)}". Only INR is supported.`,
     }
   }
 

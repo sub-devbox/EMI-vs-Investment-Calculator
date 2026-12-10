@@ -66,7 +66,7 @@ export function App() {
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Purchase Price</dt>
                   <dd className="font-medium tabular-nums">
-                    {formatCurrency(scenario.loan.amount, scenario.currency)}
+                    {formatCurrency(scenario.loan.amount)}
                   </dd>
                 </div>
                 <div className="flex justify-between">
@@ -85,7 +85,7 @@ export function App() {
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Processing Fee</dt>
                   <dd className="font-medium tabular-nums">
-                    {formatCurrency(scenario.loan.processingFee, scenario.currency)}
+                    {formatCurrency(scenario.loan.processingFee)}
                   </dd>
                 </div>
               </dl>
@@ -97,7 +97,7 @@ export function App() {
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Investment Amount</dt>
                   <dd className="font-medium tabular-nums">
-                    {formatCurrency(scenario.investment.amount, scenario.currency)}
+                    {formatCurrency(scenario.investment.amount)}
                   </dd>
                 </div>
                 <div className="flex justify-between">
@@ -123,12 +123,9 @@ export function App() {
 
           <Separator className="print:hidden" />
 
-          <ResultsSummary result={comparison} currency={scenario.currency} />
+          <ResultsSummary result={comparison} />
 
-          <ComparisonCharts
-            result={comparison}
-            currency={scenario.currency}
-          />
+          <ComparisonCharts result={comparison} />
         </main>
       </div>
     </TooltipProvider>

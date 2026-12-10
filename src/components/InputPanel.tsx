@@ -26,7 +26,7 @@ import {
   formatWithCommas,
   getCurrencySymbol,
 } from '@/lib/format'
-import type { CurrencyCode, ScenarioData } from '@/lib/scenarioJson'
+import type { ScenarioData } from '@/lib/scenarioJson'
 
 interface InputPanelProps {
   scenario: ScenarioData
@@ -52,7 +52,7 @@ interface NumericFieldProps {
   prefix?: string
   suffix?: string
   integerOnly?: boolean
-  commaCurrency?: CurrencyCode
+  useCommas?: boolean
   disabled?: boolean
   helperText?: string
   headerAction?: React.ReactNode
@@ -68,13 +68,13 @@ function NumericField({
   prefix,
   suffix,
   integerOnly = false,
-  commaCurrency,
+  useCommas = false,
   disabled = false,
   helperText,
   headerAction,
 }: NumericFieldProps) {
   const formatDisplay = (num: number) =>
-    commaCurrency ? formatWithCommas(num, commaCurrency) : String(num)
+    useCommas ? formatWithCommas(num) : String(num)
 
   const [draft, setDraft] = useState(() => formatDisplay(value))
   const [isFocused, setIsFocused] = useState(false)
@@ -84,7 +84,7 @@ function NumericField({
     if (!isFocused) {
       setDraft(formatDisplay(value))
     }
-  }, [value, isFocused, commaCurrency])
+  }, [value, isFocused, useCommas])
 
   const clampValue = (num: number) => {
     let next = Math.max(min, num)
@@ -98,11 +98,11 @@ function NumericField({
     const cursorPos = e.target.selectionStart ?? raw.length
 
     let nextDraft = raw
-    if (commaCurrency) {
+    if (useCommas) {
       const nonCommaBeforeCursor = raw
         .slice(0, cursorPos)
         .replace(/,/g, '').length
-      nextDraft = formatRawNumberWithCommas(raw, commaCurrency)
+      nextDraft = formatRawNumberWithCommas(raw)
 
       requestAnimationFrame(() => {
         const el = inputRef.current
@@ -258,7 +258,7 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
   const [matchLoanTenure, setMatchLoanTenure] = useState(
     () => scenario.investment.tenureMonths === scenario.loan.tenureMonths,
   )
-  const symbol = getCurrencySymbol(scenario.currency)
+  const symbol = getCurrencySymbol()
 
   useEffect(() => {
     if (matchLoan && scenario.investment.amount !== financedAmount) {
@@ -307,21 +307,6 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
     })
   }
 
-  const handleCurrencyChange = (currency: CurrencyCode) => {
-    onChange({
-      ...scenario,
-      currency,
-      loan: {
-        ...scenario.loan,
-        feeGstEnabled: currency === 'INR',
-      },
-      investment: {
-        ...scenario.investment,
-        ltcgExemption: currency === 'INR' ? 125_000 : 0,
-      },
-    })
-  }
-
   const handleMatchLoanChange = (checked: boolean) => {
     setMatchLoan(checked)
     if (checked && scenario.investment.amount !== financedAmount) {
@@ -353,32 +338,8 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
           </h2>
           <p className="text-xs text-muted-foreground sm:text-sm">
             Configure any purchase price, loan terms, fees, liquidity buffer,
-            and post-tax returns.
+            and post-tax returns (in ₹ INR).
           </p>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            Currency
-          </span>
-          <Tabs
-            value={scenario.currency}
-            onValueChange={(value) =>
-              handleCurrencyChange(value as CurrencyCode)
-            }
-          >
-            <TabsList className="h-8">
-              <TabsTrigger value="INR" className="px-2.5 text-xs font-medium">
-                ₹ INR
-              </TabsTrigger>
-              <TabsTrigger value="USD" className="px-2.5 text-xs font-medium">
-                $ USD
-              </TabsTrigger>
-              <TabsTrigger value="EUR" className="px-2.5 text-xs font-medium">
-                € EUR
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
         </div>
       </div>
 
@@ -426,10 +387,10 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                 label="Purchase Price"
                 value={scenario.loan.amount}
                 prefix={symbol}
-                commaCurrency={scenario.currency}
+                useCommas
                 helperText={
                   scenario.loan.downPaymentPercent > 0
-                    ? `Financed principal: ${formatCurrency(financedAmount, scenario.currency)}`
+                    ? `Financed principal: ${formatCurrency(financedAmount)}`
                     : undefined
                 }
                 onCommit={(amount) => updateLoan({ amount })}
@@ -442,7 +403,7 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                 max={80}
                 helperText={
                   scenario.loan.downPaymentPercent > 0
-                    ? `Upfront cash: ${formatCurrency(scenario.loan.amount - financedAmount, scenario.currency)}`
+                    ? `Upfront cash: ${formatCurrency(scenario.loan.amount - financedAmount)}`
                     : '0% (100% financed)'
                 }
                 onCommit={(downPaymentPercent) =>
@@ -473,10 +434,10 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                 label="Processing Fee"
                 value={scenario.loan.processingFee}
                 prefix={symbol}
-                commaCurrency={scenario.currency}
+                useCommas
                 helperText={
                   scenario.loan.feeGstEnabled && scenario.loan.processingFee > 0
-                    ? `With 18% GST: ${formatCurrency(effectiveFee, scenario.currency)}`
+                    ? `With 18% GST: ${formatCurrency(effectiveFee)}`
                     : undefined
                 }
                 onCommit={(processingFee) => updateLoan({ processingFee })}
@@ -569,7 +530,7 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                     label="Available Capital (W₀)"
                     value={scenario.loan.initialCapital ?? scenario.loan.amount}
                     prefix={symbol}
-                    commaCurrency={scenario.currency}
+                    useCommas
                     onCommit={(initialCapital) =>
                       updateLoan({ initialCapital })
                     }
@@ -579,7 +540,7 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                     label="Min. Safety Buffer"
                     value={scenario.loan.liquidityBuffer}
                     prefix={symbol}
-                    commaCurrency={scenario.currency}
+                    useCommas
                     onCommit={(liquidityBuffer) =>
                       updateLoan({ liquidityBuffer })
                     }
@@ -649,7 +610,7 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                 label="Investment Amount"
                 value={scenario.investment.amount}
                 prefix={symbol}
-                commaCurrency={scenario.currency}
+                useCommas
                 disabled={matchLoan}
                 onCommit={(amount) => updateInvestment({ amount })}
               />
@@ -779,7 +740,7 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                   label="LTCG Exemption (>12m)"
                   value={scenario.investment.ltcgExemption}
                   prefix={symbol}
-                  commaCurrency={scenario.currency}
+                  useCommas
                   onCommit={(ltcgExemption) =>
                     updateInvestment({ ltcgExemption })
                   }
