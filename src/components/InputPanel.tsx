@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Landmark, Link2, TrendingUp } from 'lucide-react'
+import { Landmark, TrendingUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -17,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   formatRawNumberWithCommas,
@@ -51,6 +52,7 @@ interface NumericFieldProps {
   suffix?: string
   integerOnly?: boolean
   commaCurrency?: CurrencyCode
+  disabled?: boolean
   headerAction?: React.ReactNode
 }
 
@@ -65,6 +67,7 @@ function NumericField({
   suffix,
   integerOnly = false,
   commaCurrency,
+  disabled = false,
   headerAction,
 }: NumericFieldProps) {
   const formatDisplay = (num: number) =>
@@ -153,6 +156,7 @@ function NumericField({
           id={id}
           name={id}
           type="text"
+          disabled={disabled}
           inputMode={integerOnly ? 'numeric' : 'decimal'}
           value={draft}
           onFocus={() => setIsFocused(true)}
@@ -228,12 +232,27 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
   const uid = useId()
   const [loanUnit, setLoanUnit] = useState<TenureUnit>('years')
   const [invUnit, setInvUnit] = useState<TenureUnit>('years')
+  const [matchLoan, setMatchLoan] = useState(
+    () => scenario.investment.amount === scenario.loan.amount,
+  )
   const symbol = getCurrencySymbol(scenario.currency)
 
+  useEffect(() => {
+    if (matchLoan && scenario.investment.amount !== scenario.loan.amount) {
+      setMatchLoan(false)
+    }
+  }, [matchLoan, scenario.investment.amount, scenario.loan.amount])
+
   const updateLoan = (patch: Partial<ScenarioData['loan']>) => {
+    const nextLoan = { ...scenario.loan, ...patch }
+    const nextInvestment =
+      matchLoan && patch.amount !== undefined
+        ? { ...scenario.investment, amount: patch.amount }
+        : scenario.investment
     onChange({
       ...scenario,
-      loan: { ...scenario.loan, ...patch },
+      loan: nextLoan,
+      investment: nextInvestment,
     })
   }
 
@@ -242,6 +261,13 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
       ...scenario,
       investment: { ...scenario.investment, ...patch },
     })
+  }
+
+  const handleMatchLoanChange = (checked: boolean) => {
+    setMatchLoan(checked)
+    if (checked && scenario.investment.amount !== scenario.loan.amount) {
+      updateInvestment({ amount: scenario.loan.amount })
+    }
   }
 
   return (
@@ -340,20 +366,23 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                 value={scenario.investment.amount}
                 prefix={symbol}
                 commaCurrency={scenario.currency}
+                disabled={matchLoan}
                 onCommit={(amount) => updateInvestment({ amount })}
                 headerAction={
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="xs"
-                    onClick={() =>
-                      updateInvestment({ amount: scenario.loan.amount })
-                    }
-                    className="h-6 gap-1 text-xs"
-                  >
-                    <Link2 className="size-3" />
-                    Match Loan
-                  </Button>
+                  <div className="flex items-center gap-1.5">
+                    <Switch
+                      id={`${uid}-match-loan`}
+                      size="sm"
+                      checked={matchLoan}
+                      onCheckedChange={handleMatchLoanChange}
+                    />
+                    <Label
+                      htmlFor={`${uid}-match-loan`}
+                      className="cursor-pointer text-xs font-normal text-muted-foreground"
+                    >
+                      Match Loan
+                    </Label>
+                  </div>
                 }
               />
               <TenureField
