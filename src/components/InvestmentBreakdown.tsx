@@ -53,7 +53,7 @@ export function InvestmentBreakdown({ summary }: InvestmentBreakdownProps) {
       <Card className="py-3 shadow-xs sm:py-4">
         <CardHeader className="px-3 pb-2 sm:px-4">
           <CardTitle className="text-sm font-semibold">
-            Yearly Portfolio Growth by Plan
+            Post-Tax Portfolio Growth by Plan
           </CardTitle>
         </CardHeader>
         <CardContent className="px-2 sm:px-4">
@@ -101,7 +101,9 @@ export function InvestmentBreakdown({ summary }: InvestmentBreakdownProps) {
 
       <Card className="py-3 shadow-xs sm:py-4">
         <CardHeader className="flex flex-row items-center justify-between gap-2 px-3 pb-2.5 sm:px-4">
-          <CardTitle className="text-sm font-semibold">Schedule</CardTitle>
+          <CardTitle className="text-sm font-semibold">
+            Post-Tax Schedule
+          </CardTitle>
           <Tabs
             value={granularity}
             onValueChange={(v) => setGranularity(v as 'yearly' | 'monthly')}
@@ -132,6 +134,9 @@ export function InvestmentBreakdown({ summary }: InvestmentBreakdownProps) {
                   </TableHead>
                   <TableHead className="h-8 px-2 text-right">Invested</TableHead>
                   <TableHead className="h-8 px-2 text-right">Gain</TableHead>
+                  <TableHead className="hidden h-8 px-2 text-right sm:table-cell">
+                    Tax
+                  </TableHead>
                   <TableHead className="h-8 px-2 text-right">Value</TableHead>
                 </TableRow>
               </TableHeader>
@@ -148,6 +153,9 @@ export function InvestmentBreakdown({ summary }: InvestmentBreakdownProps) {
                         <TableCell className="px-2 py-1.5 text-right text-emerald-600 tabular-nums whitespace-nowrap dark:text-emerald-400">
                           +{formatCurrency(row.gain)}
                         </TableCell>
+                        <TableCell className="hidden px-2 py-1.5 text-right text-rose-600 tabular-nums whitespace-nowrap sm:table-cell dark:text-rose-400">
+                          {formatCurrency(row.tax)}
+                        </TableCell>
                         <TableCell className="px-2 py-1.5 text-right font-medium tabular-nums whitespace-nowrap">
                           {formatCurrency(row.value)}
                         </TableCell>
@@ -163,6 +171,9 @@ export function InvestmentBreakdown({ summary }: InvestmentBreakdownProps) {
                         </TableCell>
                         <TableCell className="px-2 py-1.5 text-right text-emerald-600 tabular-nums whitespace-nowrap dark:text-emerald-400">
                           +{formatCurrency(row.gain)}
+                        </TableCell>
+                        <TableCell className="hidden px-2 py-1.5 text-right text-rose-600 tabular-nums whitespace-nowrap sm:table-cell dark:text-rose-400">
+                          {formatCurrency(row.tax)}
                         </TableCell>
                         <TableCell className="px-2 py-1.5 text-right font-medium tabular-nums whitespace-nowrap">
                           {formatCurrency(row.value)}

@@ -8,14 +8,18 @@ import {
 export interface InvestmentMonthlyRow {
   month: number
   invested: number
+  preTaxValue: number
   value: number
+  tax: number
   gain: number
 }
 
 export interface InvestmentYearlyRow {
   year: number
   invested: number
+  preTaxValue: number
   value: number
+  tax: number
   gain: number
   byType: Record<InvestmentBucketType, number>
 }
@@ -24,12 +28,16 @@ export interface BucketSummary {
   type: InvestmentBucketType
   enabled: boolean
   invested: number
+  preTaxValue: number
+  tax: number
   futureValue: number
   gain: number
 }
 
 export interface PortfolioSummary {
   totalInvested: number
+  preTaxFutureValue: number
+  totalTax: number
   totalFutureValue: number
   totalGain: number
   lumpSumAllocated: number
@@ -42,37 +50,73 @@ export interface PortfolioSummary {
 function simulateBucket(
   bucket: InvestmentBucket,
   tenureMonths: number,
-): { invested: number[]; values: number[] } {
+): {
+  invested: number[]
+  preTaxValues: number[]
+  postTaxValues: number[]
+  taxes: number[]
+} {
   const invested: number[] = []
-  const values: number[] = []
+  const preTaxValues: number[] = []
+  const postTaxValues: number[] = []
+  const taxes: number[] = []
 
   if (!bucket.enabled || bucket.amount <= 0) {
     for (let m = 1; m <= tenureMonths; m++) {
       invested.push(0)
-      values.push(0)
+      preTaxValues.push(0)
+      postTaxValues.push(0)
+      taxes.push(0)
     }
-    return { invested, values }
+    return { invested, preTaxValues, postTaxValues, taxes }
   }
 
-  const isMonthly = BUCKET_META[bucket.type].isMonthly
-  const monthlyRate = Math.max(0, bucket.returnRate) / (12 * 100)
+  const meta = BUCKET_META[bucket.type]
+  const isMonthly = meta.isMonthly
+  const isAnnualTax = meta.isAnnualTax
+  const returnRate = Math.max(0, bucket.returnRate)
+  const taxRate = Math.min(50, Math.max(0, bucket.taxRate))
+
+  const monthlyRate = returnRate / (12 * 100)
+  const postTaxMonthlyRate =
+    (returnRate * (1 - taxRate / 100)) / (12 * 100)
 
   let totalContrib = isMonthly ? 0 : bucket.amount
-  let corpus = isMonthly ? 0 : bucket.amount
+  let preTaxCorpus = isMonthly ? 0 : bucket.amount
+  let annualPostTaxCorpus = isMonthly ? 0 : bucket.amount
 
   for (let m = 1; m <= tenureMonths; m++) {
     if (monthlyRate > 0) {
-      corpus *= 1 + monthlyRate
+      preTaxCorpus *= 1 + monthlyRate
     }
+    if (isAnnualTax && postTaxMonthlyRate > 0) {
+      annualPostTaxCorpus *= 1 + postTaxMonthlyRate
+    }
+
     if (isMonthly) {
       totalContrib += bucket.amount
-      corpus += bucket.amount
+      preTaxCorpus += bucket.amount
+      annualPostTaxCorpus += bucket.amount
     }
+
+    let postTaxCorpus: number
+    let taxAmount: number
+    if (isAnnualTax) {
+      postTaxCorpus = annualPostTaxCorpus
+      taxAmount = Math.max(0, preTaxCorpus - postTaxCorpus)
+    } else {
+      const preTaxGain = Math.max(0, preTaxCorpus - totalContrib)
+      taxAmount = preTaxGain * (taxRate / 100)
+      postTaxCorpus = preTaxCorpus - taxAmount
+    }
+
     invested.push(totalContrib)
-    values.push(corpus)
+    preTaxValues.push(preTaxCorpus)
+    postTaxValues.push(postTaxCorpus)
+    taxes.push(taxAmount)
   }
 
-  return { invested, values }
+  return { invested, preTaxValues, postTaxValues, taxes }
 }
 
 export function calculatePortfolioSummary(
@@ -91,7 +135,9 @@ export function calculatePortfolioSummary(
   for (let m = 1; m <= tenureMonths; m++) {
     const idx = m - 1
     let invested = 0
+    let preTaxValue = 0
     let value = 0
+    let tax = 0
     const byType: Record<InvestmentBucketType, number> = {
       fd: 0,
       bond: 0,
@@ -101,18 +147,29 @@ export function calculatePortfolioSummary(
 
     for (const { bucket, sim } of simulations) {
       invested += sim.invested[idx]
-      value += sim.values[idx]
-      byType[bucket.type] = sim.values[idx]
+      preTaxValue += sim.preTaxValues[idx]
+      value += sim.postTaxValues[idx]
+      tax += sim.taxes[idx]
+      byType[bucket.type] = sim.postTaxValues[idx]
     }
 
     const gain = value - invested
-    monthlyBreakdown.push({ month: m, invested, value, gain })
+    monthlyBreakdown.push({
+      month: m,
+      invested,
+      preTaxValue,
+      value,
+      tax,
+      gain,
+    })
 
     if (m % 12 === 0 || m === tenureMonths) {
       yearlyBreakdown.push({
         year: Math.ceil(m / 12),
         invested,
+        preTaxValue,
         value,
+        tax,
         gain,
         byType,
       })
@@ -122,11 +179,15 @@ export function calculatePortfolioSummary(
   const last = monthlyBreakdown[monthlyBreakdown.length - 1]
   const buckets: BucketSummary[] = simulations.map(({ bucket, sim }) => {
     const invested = sim.invested[tenureMonths - 1]
-    const futureValue = sim.values[tenureMonths - 1]
+    const preTaxValue = sim.preTaxValues[tenureMonths - 1]
+    const futureValue = sim.postTaxValues[tenureMonths - 1]
+    const tax = sim.taxes[tenureMonths - 1]
     return {
       type: bucket.type,
       enabled: bucket.enabled,
       invested,
+      preTaxValue,
+      tax,
       futureValue,
       gain: futureValue - invested,
     }
@@ -142,6 +203,8 @@ export function calculatePortfolioSummary(
 
   return {
     totalInvested: last.invested,
+    preTaxFutureValue: last.preTaxValue,
+    totalTax: last.tax,
     totalFutureValue: last.value,
     totalGain: last.gain,
     lumpSumAllocated,

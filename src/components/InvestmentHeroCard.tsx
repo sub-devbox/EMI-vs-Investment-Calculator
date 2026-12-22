@@ -23,12 +23,14 @@ export function InvestmentHeroCard({
     <Card className="border-emerald-500/30 bg-emerald-500/5 py-3 shadow-xs sm:py-4">
       <CardHeader className="px-3 pb-2 sm:px-4">
         <CardDescription className="text-[11px] font-medium tracking-wide uppercase">
-          Projected Portfolio Value
+          Post-Tax Portfolio Value
         </CardDescription>
         <CardTitle className="flex flex-wrap items-baseline gap-x-2 text-2xl font-bold tracking-tight text-emerald-700 tabular-nums sm:text-3xl dark:text-emerald-400">
           <span>{formatCurrency(summary.totalFutureValue)}</span>
           <span className="text-xs font-normal text-muted-foreground">
             over {tenureMonths}m
+            {summary.totalTax > 0 &&
+              ` · Tax: ${formatCompactCurrency(summary.totalTax)}`}
           </span>
         </CardTitle>
       </CardHeader>
@@ -36,7 +38,7 @@ export function InvestmentHeroCard({
       <CardContent className="px-3 sm:px-4">
         <div className="grid grid-cols-3 gap-2 border-t pt-2.5">
           <div>
-            <p className="text-[11px] text-muted-foreground">Total Invested</p>
+            <p className="text-[11px] text-muted-foreground">Invested</p>
             <p className="text-xs font-semibold tabular-nums sm:text-sm">
               <span className="sm:hidden">
                 {formatCompactCurrency(summary.totalInvested)}
@@ -47,7 +49,7 @@ export function InvestmentHeroCard({
             </p>
           </div>
           <div>
-            <p className="text-[11px] text-muted-foreground">Total Gain</p>
+            <p className="text-[11px] text-muted-foreground">Post-Tax Gain</p>
             <p className="text-xs font-semibold text-emerald-600 tabular-nums sm:text-sm dark:text-emerald-400">
               <span className="sm:hidden">
                 +{formatCompactCurrency(summary.totalGain)}

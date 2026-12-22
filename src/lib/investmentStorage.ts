@@ -7,6 +7,7 @@ export interface InvestmentBucket {
   enabled: boolean
   amount: number
   returnRate: number
+  taxRate: number
 }
 
 export interface InvestmentPlan {
@@ -16,41 +17,80 @@ export interface InvestmentPlan {
 
 export const BUCKET_META: Record<
   InvestmentBucketType,
-  { label: string; shortLabel: string; isMonthly: boolean; defaultRate: number }
+  {
+    label: string
+    shortLabel: string
+    isMonthly: boolean
+    isAnnualTax: boolean
+    defaultRate: number
+    defaultTaxRate: number
+  }
 > = {
   fd: {
     label: 'Fixed Deposit (FD)',
     shortLabel: 'FD',
     isMonthly: false,
+    isAnnualTax: true,
     defaultRate: 7.0,
+    defaultTaxRate: 30,
   },
   bond: {
     label: 'Bonds',
     shortLabel: 'Bond',
     isMonthly: false,
+    isAnnualTax: true,
     defaultRate: 8.5,
+    defaultTaxRate: 30,
   },
   sip: {
     label: 'Monthly SIP',
     shortLabel: 'SIP',
     isMonthly: true,
+    isAnnualTax: false,
     defaultRate: 12.0,
+    defaultTaxRate: 12.5,
   },
   lumpsum_mf: {
     label: 'Lump Sum Mutual Fund',
     shortLabel: 'Lump Sum MF',
     isMonthly: false,
+    isAnnualTax: false,
     defaultRate: 12.0,
+    defaultTaxRate: 12.5,
   },
 }
 
 export const DEFAULT_INVESTMENT_PLAN: InvestmentPlan = {
   tenureMonths: 60,
   buckets: [
-    { type: 'fd', enabled: true, amount: 200_000, returnRate: 7.0 },
-    { type: 'bond', enabled: true, amount: 200_000, returnRate: 8.5 },
-    { type: 'sip', enabled: true, amount: 10_000, returnRate: 12.0 },
-    { type: 'lumpsum_mf', enabled: true, amount: 600_000, returnRate: 12.0 },
+    {
+      type: 'fd',
+      enabled: true,
+      amount: 200_000,
+      returnRate: 7.0,
+      taxRate: 30,
+    },
+    {
+      type: 'bond',
+      enabled: true,
+      amount: 200_000,
+      returnRate: 8.5,
+      taxRate: 30,
+    },
+    {
+      type: 'sip',
+      enabled: true,
+      amount: 10_000,
+      returnRate: 12.0,
+      taxRate: 12.5,
+    },
+    {
+      type: 'lumpsum_mf',
+      enabled: true,
+      amount: 600_000,
+      returnRate: 12.0,
+      taxRate: 12.5,
+    },
   ],
 }
 
@@ -102,6 +142,9 @@ export function sanitizeInvestmentPlan(raw: unknown): InvestmentPlan {
       returnRate: isNonNegativeNumber(rec.returnRate)
         ? Math.min(50, rec.returnRate)
         : fallback.returnRate,
+      taxRate: isNonNegativeNumber(rec.taxRate)
+        ? Math.min(50, rec.taxRate)
+        : fallback.taxRate,
     })
   }
 

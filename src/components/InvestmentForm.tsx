@@ -139,12 +139,19 @@ export function InvestmentForm({
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <Label
-                    htmlFor={`${uid}-${bucket.type}-toggle`}
-                    className="cursor-pointer text-xs font-semibold"
-                  >
-                    {meta.label}
-                  </Label>
+                  <div className="flex items-center gap-2">
+                    <Label
+                      htmlFor={`${uid}-${bucket.type}-toggle`}
+                      className="cursor-pointer text-xs font-semibold"
+                    >
+                      {meta.label}
+                    </Label>
+                    {bucket.enabled && (
+                      <span className="text-[10px] text-muted-foreground">
+                        {meta.isAnnualTax ? 'Annual tax' : 'Redemption tax'}
+                      </span>
+                    )}
+                  </div>
                   <Switch
                     id={`${uid}-${bucket.type}-toggle`}
                     size="sm"
@@ -156,13 +163,14 @@ export function InvestmentForm({
                 </div>
 
                 {bucket.enabled && (
-                  <div className="mt-2 grid grid-cols-2 gap-2.5">
+                  <div className="mt-2 grid grid-cols-2 gap-2">
                     <NumericField
                       id={`${uid}-${bucket.type}-amount`}
                       label={meta.isMonthly ? 'Monthly SIP' : 'Amount'}
                       value={bucket.amount}
                       prefix={symbol}
                       useCommas
+                      className="col-span-2"
                       onCommit={(amount) =>
                         updateBucket(bucket.type, { amount })
                       }
@@ -175,6 +183,16 @@ export function InvestmentForm({
                       max={50}
                       onCommit={(returnRate) =>
                         updateBucket(bucket.type, { returnRate })
+                      }
+                    />
+                    <NumericField
+                      id={`${uid}-${bucket.type}-tax`}
+                      label="Tax Rate"
+                      value={bucket.taxRate}
+                      suffix="%"
+                      max={50}
+                      onCommit={(taxRate) =>
+                        updateBucket(bucket.type, { taxRate })
                       }
                     />
                   </div>
