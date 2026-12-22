@@ -1,0 +1,189 @@
+import { useId, useState } from 'react'
+import { RotateCcw, TrendingUp } from 'lucide-react'
+import { NumericField } from '@/components/NumericField'
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { getCurrencySymbol } from '@/lib/format'
+import {
+  BUCKET_META,
+  type InvestmentBucket,
+  type InvestmentBucketType,
+  type InvestmentPlan,
+} from '@/lib/investmentStorage'
+
+interface InvestmentFormProps {
+  plan: InvestmentPlan
+  loanTenureMonths: number
+  onChange: (next: InvestmentPlan) => void
+  onReset: () => void
+}
+
+type TenureUnit = 'years' | 'months'
+
+export function InvestmentForm({
+  plan,
+  loanTenureMonths,
+  onChange,
+  onReset,
+}: InvestmentFormProps) {
+  const uid = useId()
+  const [tenureUnit, setTenureUnit] = useState<TenureUnit>('years')
+  const symbol = getCurrencySymbol()
+
+  const tenureDisplay =
+    tenureUnit === 'years'
+      ? Number((plan.tenureMonths / 12).toFixed(2))
+      : plan.tenureMonths
+
+  const updateBucket = (
+    type: InvestmentBucketType,
+    patch: Partial<InvestmentBucket>,
+  ) => {
+    onChange({
+      ...plan,
+      buckets: plan.buckets.map((b) =>
+        b.type === type ? { ...b, ...patch } : b,
+      ),
+    })
+  }
+
+  return (
+    <Card className="py-3 shadow-xs sm:py-4">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 px-3 pb-2.5 sm:px-4">
+        <div className="flex items-center gap-2">
+          <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <TrendingUp className="size-3.5" />
+          </div>
+          <CardTitle className="text-sm font-semibold">
+            Investment Allocations
+          </CardTitle>
+        </div>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          onClick={onReset}
+          className="h-7 gap-1 px-2 text-xs"
+        >
+          <RotateCcw className="size-3" />
+          Reset
+        </Button>
+      </CardHeader>
+
+      <CardContent className="space-y-3 px-3 sm:px-4">
+        <NumericField
+          id={`${uid}-inv-tenure`}
+          label="Investment Horizon"
+          value={tenureDisplay}
+          min={tenureUnit === 'years' ? 0.08 : 1}
+          max={tenureUnit === 'years' ? 40 : 480}
+          integerOnly={tenureUnit === 'months'}
+          onCommit={(val) => {
+            const tenureMonths =
+              tenureUnit === 'years'
+                ? Math.max(1, Math.round(val * 12))
+                : Math.max(1, val)
+            onChange({ ...plan, tenureMonths })
+          }}
+          headerAction={
+            <div className="flex items-center gap-1.5">
+              {plan.tenureMonths !== loanTenureMonths && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() =>
+                    onChange({ ...plan, tenureMonths: loanTenureMonths })
+                  }
+                  className="h-6 px-1.5 text-[11px]"
+                >
+                  Match Loan
+                </Button>
+              )}
+              <Tabs
+                value={tenureUnit}
+                onValueChange={(v) => setTenureUnit(v as TenureUnit)}
+              >
+                <TabsList className="h-6 p-0.5">
+                  <TabsTrigger value="years" className="h-5 px-1.5 text-[11px]">
+                    Yrs
+                  </TabsTrigger>
+                  <TabsTrigger value="months" className="h-5 px-1.5 text-[11px]">
+                    Mos
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
+          }
+        />
+
+        <div className="space-y-2">
+          {plan.buckets.map((bucket) => {
+            const meta = BUCKET_META[bucket.type]
+            return (
+              <div
+                key={bucket.type}
+                className={`rounded-lg border p-2.5 transition-colors ${
+                  bucket.enabled
+                    ? 'border-border bg-card'
+                    : 'border-dashed bg-muted/30 opacity-75'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <Label
+                    htmlFor={`${uid}-${bucket.type}-toggle`}
+                    className="cursor-pointer text-xs font-semibold"
+                  >
+                    {meta.label}
+                  </Label>
+                  <Switch
+                    id={`${uid}-${bucket.type}-toggle`}
+                    size="sm"
+                    checked={bucket.enabled}
+                    onCheckedChange={(enabled) =>
+                      updateBucket(bucket.type, { enabled })
+                    }
+                  />
+                </div>
+
+                {bucket.enabled && (
+                  <div className="mt-2 grid grid-cols-2 gap-2.5">
+                    <NumericField
+                      id={`${uid}-${bucket.type}-amount`}
+                      label={meta.isMonthly ? 'Monthly SIP' : 'Amount'}
+                      value={bucket.amount}
+                      prefix={symbol}
+                      useCommas
+                      onCommit={(amount) =>
+                        updateBucket(bucket.type, { amount })
+                      }
+                    />
+                    <NumericField
+                      id={`${uid}-${bucket.type}-rate`}
+                      label="Return (p.a.)"
+                      value={bucket.returnRate}
+                      suffix="%"
+                      max={50}
+                      onCommit={(returnRate) =>
+                        updateBucket(bucket.type, { returnRate })
+                      }
+                    />
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
