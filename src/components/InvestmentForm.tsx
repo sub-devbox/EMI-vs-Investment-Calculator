@@ -15,7 +15,6 @@ import {
 } from '@/components/ui/collapsible'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { formatCompactCurrency, getCurrencySymbol } from '@/lib/format'
 import {
   BUCKET_META,
@@ -26,28 +25,18 @@ import {
 
 interface InvestmentFormProps {
   plan: InvestmentPlan
-  loanTenureMonths: number
   onChange: (next: InvestmentPlan) => void
   onReset: () => void
 }
 
-type TenureUnit = 'years' | 'months'
-
 export function InvestmentForm({
   plan,
-  loanTenureMonths,
   onChange,
   onReset,
 }: InvestmentFormProps) {
   const uid = useId()
   const [open, setOpen] = useState(true)
-  const [tenureUnit, setTenureUnit] = useState<TenureUnit>('years')
   const symbol = getCurrencySymbol()
-
-  const tenureDisplay =
-    tenureUnit === 'years'
-      ? Number((plan.tenureMonths / 12).toFixed(2))
-      : plan.tenureMonths
 
   const lumpSumTotal = plan.buckets
     .filter((b) => b.enabled && !BUCKET_META[b.type].isMonthly)
@@ -84,7 +73,7 @@ export function InvestmentForm({
               <p className="truncate text-[11px] text-muted-foreground tabular-nums">
                 {formatCompactCurrency(lumpSumTotal)}
                 {sipTotal > 0 ? ` + ${formatCompactCurrency(sipTotal)}/mo` : ''}{' '}
-                · {activeCount} active
+                · {plan.tenureMonths}m · {activeCount} active
               </p>
             </div>
           </div>
@@ -127,128 +116,80 @@ export function InvestmentForm({
         </CardHeader>
 
         <CollapsibleContent>
-          <CardContent className="space-y-3 px-3 pt-3 sm:px-4">
-            <NumericField
-              id={`${uid}-inv-tenure`}
-              label="Investment Horizon"
-              value={tenureDisplay}
-              min={tenureUnit === 'years' ? 0.08 : 1}
-              max={tenureUnit === 'years' ? 40 : 480}
-              integerOnly={tenureUnit === 'months'}
-              onCommit={(val) => {
-                const tenureMonths =
-                  tenureUnit === 'years'
-                    ? Math.max(1, Math.round(val * 12))
-                    : Math.max(1, val)
-                onChange({ ...plan, tenureMonths })
-              }}
-              headerAction={
-                <div className="flex items-center gap-1.5">
-                  {plan.tenureMonths !== loanTenureMonths && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      onClick={() =>
-                        onChange({ ...plan, tenureMonths: loanTenureMonths })
+          <CardContent className="space-y-2 px-3 pt-3 sm:px-4">
+            {plan.buckets.map((bucket) => {
+              const meta = BUCKET_META[bucket.type]
+              return (
+                <div
+                  key={bucket.type}
+                  className={`rounded-lg border p-2.5 transition-colors ${
+                    bucket.enabled
+                      ? 'border-border bg-card'
+                      : 'border-dashed bg-muted/30 opacity-75'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Label
+                        htmlFor={`${uid}-${bucket.type}-toggle`}
+                        className="cursor-pointer text-xs font-semibold"
+                      >
+                        {meta.label}
+                      </Label>
+                      {bucket.enabled && (
+                        <span className="text-[10px] text-muted-foreground">
+                          {meta.isAnnualTax ? 'Annual tax' : 'Redemption tax'}
+                        </span>
+                      )}
+                    </div>
+                    <Switch
+                      id={`${uid}-${bucket.type}-toggle`}
+                      size="sm"
+                      checked={bucket.enabled}
+                      onCheckedChange={(enabled) =>
+                        updateBucket(bucket.type, { enabled })
                       }
-                      className="h-6 px-1.5 text-[11px]"
-                    >
-                      Match Loan
-                    </Button>
-                  )}
-                  <Tabs
-                    value={tenureUnit}
-                    onValueChange={(v) => setTenureUnit(v as TenureUnit)}
-                  >
-                    <TabsList className="h-6 p-0.5">
-                      <TabsTrigger value="years" className="h-5 px-1.5 text-[11px]">
-                        Yrs
-                      </TabsTrigger>
-                      <TabsTrigger value="months" className="h-5 px-1.5 text-[11px]">
-                        Mos
-                      </TabsTrigger>
-                    </TabsList>
-                  </Tabs>
-                </div>
-              }
-            />
+                    />
+                  </div>
 
-            <div className="space-y-2">
-              {plan.buckets.map((bucket) => {
-                const meta = BUCKET_META[bucket.type]
-                return (
-                  <div
-                    key={bucket.type}
-                    className={`rounded-lg border p-2.5 transition-colors ${
-                      bucket.enabled
-                        ? 'border-border bg-card'
-                        : 'border-dashed bg-muted/30 opacity-75'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Label
-                          htmlFor={`${uid}-${bucket.type}-toggle`}
-                          className="cursor-pointer text-xs font-semibold"
-                        >
-                          {meta.label}
-                        </Label>
-                        {bucket.enabled && (
-                          <span className="text-[10px] text-muted-foreground">
-                            {meta.isAnnualTax ? 'Annual tax' : 'Redemption tax'}
-                          </span>
-                        )}
-                      </div>
-                      <Switch
-                        id={`${uid}-${bucket.type}-toggle`}
-                        size="sm"
-                        checked={bucket.enabled}
-                        onCheckedChange={(enabled) =>
-                          updateBucket(bucket.type, { enabled })
+                  {bucket.enabled && (
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <NumericField
+                        id={`${uid}-${bucket.type}-amount`}
+                        label={meta.isMonthly ? 'Monthly SIP' : 'Amount'}
+                        value={bucket.amount}
+                        prefix={symbol}
+                        useCommas
+                        className="col-span-2"
+                        onCommit={(amount) =>
+                          updateBucket(bucket.type, { amount })
+                        }
+                      />
+                      <NumericField
+                        id={`${uid}-${bucket.type}-rate`}
+                        label="Return (p.a.)"
+                        value={bucket.returnRate}
+                        suffix="%"
+                        max={50}
+                        onCommit={(returnRate) =>
+                          updateBucket(bucket.type, { returnRate })
+                        }
+                      />
+                      <NumericField
+                        id={`${uid}-${bucket.type}-tax`}
+                        label="Tax Rate"
+                        value={bucket.taxRate}
+                        suffix="%"
+                        max={50}
+                        onCommit={(taxRate) =>
+                          updateBucket(bucket.type, { taxRate })
                         }
                       />
                     </div>
-
-                    {bucket.enabled && (
-                      <div className="mt-2 grid grid-cols-2 gap-2">
-                        <NumericField
-                          id={`${uid}-${bucket.type}-amount`}
-                          label={meta.isMonthly ? 'Monthly SIP' : 'Amount'}
-                          value={bucket.amount}
-                          prefix={symbol}
-                          useCommas
-                          className="col-span-2"
-                          onCommit={(amount) =>
-                            updateBucket(bucket.type, { amount })
-                          }
-                        />
-                        <NumericField
-                          id={`${uid}-${bucket.type}-rate`}
-                          label="Return (p.a.)"
-                          value={bucket.returnRate}
-                          suffix="%"
-                          max={50}
-                          onCommit={(returnRate) =>
-                            updateBucket(bucket.type, { returnRate })
-                          }
-                        />
-                        <NumericField
-                          id={`${uid}-${bucket.type}-tax`}
-                          label="Tax Rate"
-                          value={bucket.taxRate}
-                          suffix="%"
-                          max={50}
-                          onCommit={(taxRate) =>
-                            updateBucket(bucket.type, { taxRate })
-                          }
-                        />
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
+                  )}
+                </div>
+              )
+            })}
           </CardContent>
         </CollapsibleContent>
       </Card>

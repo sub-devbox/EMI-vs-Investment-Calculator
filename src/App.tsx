@@ -26,13 +26,18 @@ export function App() {
   const [plan, setPlan] = useState<InvestmentPlan>(() => loadInvestmentPlan())
 
   const loanSummary = useMemo(() => calculateLoanSummary(inputs), [inputs])
+  const syncedPlan = useMemo(
+    () => ({ ...plan, tenureMonths: inputs.tenureMonths }),
+    [plan, inputs.tenureMonths],
+  )
   const portfolioSummary = useMemo(
-    () => calculatePortfolioSummary(plan),
-    [plan],
+    () => calculatePortfolioSummary(syncedPlan),
+    [syncedPlan],
   )
   const comparison = useMemo(
-    () => calculateComparison(inputs, loanSummary, plan, portfolioSummary),
-    [inputs, loanSummary, plan, portfolioSummary],
+    () =>
+      calculateComparison(inputs, loanSummary, syncedPlan, portfolioSummary),
+    [inputs, loanSummary, syncedPlan, portfolioSummary],
   )
 
   const handleLoanChange = (next: LoanInputs) => {
@@ -90,8 +95,7 @@ export function App() {
               onReset={handleLoanReset}
             />
             <InvestmentForm
-              plan={plan}
-              loanTenureMonths={inputs.tenureMonths}
+              plan={syncedPlan}
               onChange={handlePlanChange}
               onReset={handlePlanReset}
             />
