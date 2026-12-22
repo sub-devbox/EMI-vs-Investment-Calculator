@@ -1,5 +1,13 @@
 import { useState } from 'react'
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  Line,
+  LineChart,
+  XAxis,
+  YAxis,
+} from 'recharts'
 import {
   Card,
   CardContent,
@@ -176,7 +184,7 @@ export function UnifiedBreakdown({
               config={portfolioConfig}
               className="h-52 w-full sm:h-60"
             >
-              <BarChart
+              <LineChart
                 data={portfolioChartData}
                 margin={{ top: 6, right: 6, left: 0, bottom: 0 }}
               >
@@ -203,16 +211,39 @@ export function UnifiedBreakdown({
                   }
                 />
                 <ChartLegend content={<ChartLegendContent />} />
-                <Bar dataKey="fd" stackId="inv" fill="var(--color-fd)" />
-                <Bar dataKey="bond" stackId="inv" fill="var(--color-bond)" />
-                <Bar dataKey="sip" stackId="inv" fill="var(--color-sip)" />
-                <Bar
-                  dataKey="lumpsum_mf"
-                  stackId="inv"
-                  fill="var(--color-lumpsum_mf)"
-                  radius={[3, 3, 0, 0]}
+                <Line
+                  type="monotone"
+                  dataKey="fd"
+                  stroke="var(--color-fd)"
+                  strokeWidth={2}
+                  dot={false}
+                  activeDot={{ r: 4 }}
                 />
-              </BarChart>
+                <Line
+                  type="monotone"
+                  dataKey="bond"
+                  stroke="var(--color-bond)"
+                  strokeWidth={2}
+                  dot={false}
+                  activeDot={{ r: 4 }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="sip"
+                  stroke="var(--color-sip)"
+                  strokeWidth={2}
+                  dot={false}
+                  activeDot={{ r: 4 }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="lumpsum_mf"
+                  stroke="var(--color-lumpsum_mf)"
+                  strokeWidth={2}
+                  dot={false}
+                  activeDot={{ r: 4 }}
+                />
+              </LineChart>
             </ChartContainer>
           )}
 
@@ -221,7 +252,7 @@ export function UnifiedBreakdown({
               config={loanConfig}
               className="h-52 w-full sm:h-60"
             >
-              <BarChart
+              <LineChart
                 data={loanChartData}
                 margin={{ top: 6, right: 6, left: 0, bottom: 0 }}
               >
@@ -248,19 +279,23 @@ export function UnifiedBreakdown({
                   }
                 />
                 <ChartLegend content={<ChartLegendContent />} />
-                <Bar
+                <Line
+                  type="monotone"
                   dataKey="principalPaid"
-                  stackId="emi"
-                  fill="var(--color-principalPaid)"
-                  radius={[0, 0, 3, 3]}
+                  stroke="var(--color-principalPaid)"
+                  strokeWidth={2}
+                  dot={false}
+                  activeDot={{ r: 4 }}
                 />
-                <Bar
+                <Line
+                  type="monotone"
                   dataKey="interestPaid"
-                  stackId="emi"
-                  fill="var(--color-interestPaid)"
-                  radius={[3, 3, 0, 0]}
+                  stroke="var(--color-interestPaid)"
+                  strokeWidth={2}
+                  dot={false}
+                  activeDot={{ r: 4 }}
                 />
-              </BarChart>
+              </LineChart>
             </ChartContainer>
           )}
         </CardContent>
