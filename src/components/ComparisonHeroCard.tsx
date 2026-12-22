@@ -232,6 +232,14 @@ export function ComparisonHeroCard({
                 </strong>
               </span>
             </>
+          ) : loanSummary.loanAmount <= 0 ? (
+            <span className="flex items-center gap-1.5">
+              <Info className="size-3.5 shrink-0" />
+              <span>
+                No loan taken (100% down payment) — showing investment gain vs.
+                processing fee.
+              </span>
+            </span>
           ) : (
             <span className="flex items-center gap-1.5">
               <Info className="size-3.5 shrink-0" />

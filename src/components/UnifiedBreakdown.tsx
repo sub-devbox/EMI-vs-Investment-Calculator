@@ -50,6 +50,31 @@ const comparisonConfig = {
   gainMinusLoanCost: { label: 'Net P/L (Gain−Cost)', color: 'var(--chart-3)' },
 } satisfies ChartConfig
 
+function renderCurrencyTooltip(config: ChartConfig) {
+  return (
+    value: unknown,
+    name: unknown,
+    item: { color?: string; dataKey?: unknown },
+  ) => {
+    const key = String(item.dataKey ?? name ?? '')
+    const label = config[key]?.label ?? String(name ?? key)
+    return (
+      <div className="flex flex-1 items-center justify-between gap-4 leading-none">
+        <div className="flex items-center gap-1.5">
+          <span
+            className="h-2.5 w-2.5 shrink-0 rounded-[2px]"
+            style={{ backgroundColor: item.color }}
+          />
+          <span className="text-muted-foreground">{label}</span>
+        </div>
+        <span className="font-mono font-medium text-foreground tabular-nums">
+          {formatCurrency(Number(value))}
+        </span>
+      </div>
+    )
+  }
+}
+
 const portfolioConfig = {
   fd: { label: 'FD', color: 'var(--chart-4)' },
   bond: { label: 'Bond', color: 'var(--chart-3)' },
@@ -70,26 +95,51 @@ export function UnifiedBreakdown({
   const [view, setView] = useState<ViewMode>('comparison')
   const [granularity, setGranularity] = useState<'yearly' | 'monthly'>('yearly')
 
-  const comparisonChartData = comparison.yearlyTimeline.map((row) => ({
-    yearLabel: `Y${row.year}`,
-    investmentGain: Math.round(row.investmentGain),
-    cumulativeLoanCost: Math.round(row.cumulativeLoanCost),
-    gainMinusLoanCost: Math.round(row.gainMinusLoanCost),
-  }))
+  const useMonthlyComparisonChart = comparison.yearlyTimeline.length <= 1
+  const comparisonChartData = useMonthlyComparisonChart
+    ? comparison.monthlyTimeline.map((row) => ({
+        label: `M${row.month}`,
+        investmentGain: Math.round(row.investmentGain),
+        cumulativeLoanCost: Math.round(row.cumulativeLoanCost),
+        gainMinusLoanCost: Math.round(row.gainMinusLoanCost),
+      }))
+    : comparison.yearlyTimeline.map((row) => ({
+        label: `Y${row.year}`,
+        investmentGain: Math.round(row.investmentGain),
+        cumulativeLoanCost: Math.round(row.cumulativeLoanCost),
+        gainMinusLoanCost: Math.round(row.gainMinusLoanCost),
+      }))
 
-  const portfolioChartData = portfolio.yearlyBreakdown.map((row) => ({
-    yearLabel: `Y${row.year}`,
+  const useMonthlyPortfolioChart = portfolio.yearlyBreakdown.length <= 1
+  const portfolioChartData = useMonthlyPortfolioChart
+    ? portfolio.monthlyBreakdown.map((row) => ({
+        label: `M${row.month}`,
+        totalValue: Math.round(row.value),
+        invested: Math.round(row.invested),
+        gain: Math.round(row.gain),
+      }))
+    : null
+
+  const portfolioYearlyChartData = portfolio.yearlyBreakdown.map((row) => ({
+    label: `Y${row.year}`,
     fd: Math.round(row.byType.fd),
     bond: Math.round(row.byType.bond),
     sip: Math.round(row.byType.sip),
     lumpsum_mf: Math.round(row.byType.lumpsum_mf),
   }))
 
-  const loanChartData = loanSummary.yearlyBreakdown.map((row) => ({
-    yearLabel: `Y${row.year}`,
-    principalPaid: Math.round(row.principalPaid),
-    interestPaid: Math.round(row.interestPaid),
-  }))
+  const useMonthlyLoanChart = loanSummary.yearlyBreakdown.length <= 1
+  const loanChartData = useMonthlyLoanChart
+    ? loanSummary.monthlyBreakdown.map((row) => ({
+        label: `M${row.month}`,
+        principalPaid: Math.round(row.principalPaid),
+        interestPaid: Math.round(row.interestPaid),
+      }))
+    : loanSummary.yearlyBreakdown.map((row) => ({
+        label: `Y${row.year}`,
+        principalPaid: Math.round(row.principalPaid),
+        interestPaid: Math.round(row.interestPaid),
+      }))
 
   return (
     <div className="space-y-3 sm:space-y-4">
@@ -100,7 +150,9 @@ export function UnifiedBreakdown({
               ? 'Investment Gain vs. Loan Cost'
               : view === 'portfolio'
                 ? 'Post-Tax Portfolio by Plan'
-                : 'Yearly Principal vs. Interest'}
+                : useMonthlyLoanChart
+                  ? 'Monthly Principal vs. Interest'
+                  : 'Yearly Principal vs. Interest'}
           </CardTitle>
           <Tabs value={view} onValueChange={(v) => setView(v as ViewMode)}>
             <TabsList className="h-7 p-0.5">
@@ -129,7 +181,7 @@ export function UnifiedBreakdown({
               >
                 <CartesianGrid vertical={false} strokeDasharray="3 3" />
                 <XAxis
-                  dataKey="yearLabel"
+                  dataKey="label"
                   tickLine={false}
                   axisLine={false}
                   tickMargin={6}
@@ -145,7 +197,7 @@ export function UnifiedBreakdown({
                 <ChartTooltip
                   content={
                     <ChartTooltipContent
-                      formatter={(value) => formatCurrency(Number(value))}
+                      formatter={renderCurrencyTooltip(comparisonConfig)}
                     />
                   }
                 />
@@ -179,18 +231,22 @@ export function UnifiedBreakdown({
             </ChartContainer>
           )}
 
-          {view === 'portfolio' && (
+          {view === 'portfolio' && useMonthlyPortfolioChart && (
             <ChartContainer
-              config={portfolioConfig}
+              config={{
+                totalValue: { label: 'Portfolio Value', color: 'var(--chart-1)' },
+                invested: { label: 'Invested', color: 'var(--chart-3)' },
+                gain: { label: 'Post-Tax Gain', color: 'var(--chart-2)' },
+              }}
               className="h-52 w-full sm:h-60"
             >
               <LineChart
-                data={portfolioChartData}
+                data={portfolioChartData ?? []}
                 margin={{ top: 6, right: 6, left: 0, bottom: 0 }}
               >
                 <CartesianGrid vertical={false} strokeDasharray="3 3" />
                 <XAxis
-                  dataKey="yearLabel"
+                  dataKey="label"
                   tickLine={false}
                   axisLine={false}
                   tickMargin={6}
@@ -206,7 +262,74 @@ export function UnifiedBreakdown({
                 <ChartTooltip
                   content={
                     <ChartTooltipContent
-                      formatter={(value) => formatCurrency(Number(value))}
+                      formatter={renderCurrencyTooltip({
+                        totalValue: {
+                          label: 'Portfolio Value',
+                          color: 'var(--chart-1)',
+                        },
+                        invested: { label: 'Invested', color: 'var(--chart-3)' },
+                        gain: { label: 'Post-Tax Gain', color: 'var(--chart-2)' },
+                      })}
+                    />
+                  }
+                />
+                <ChartLegend content={<ChartLegendContent />} />
+                <Line
+                  type="monotone"
+                  dataKey="totalValue"
+                  stroke="var(--color-totalValue)"
+                  strokeWidth={2}
+                  dot={(portfolioChartData?.length ?? 0) <= 1}
+                  activeDot={{ r: 4 }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="invested"
+                  stroke="var(--color-invested)"
+                  strokeWidth={2}
+                  dot={(portfolioChartData?.length ?? 0) <= 1}
+                  activeDot={{ r: 4 }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="gain"
+                  stroke="var(--color-gain)"
+                  strokeWidth={2}
+                  dot={(portfolioChartData?.length ?? 0) <= 1}
+                  activeDot={{ r: 4 }}
+                />
+              </LineChart>
+            </ChartContainer>
+          )}
+
+          {view === 'portfolio' && !useMonthlyPortfolioChart && (
+            <ChartContainer
+              config={portfolioConfig}
+              className="h-52 w-full sm:h-60"
+            >
+              <LineChart
+                data={portfolioYearlyChartData}
+                margin={{ top: 6, right: 6, left: 0, bottom: 0 }}
+              >
+                <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                <XAxis
+                  dataKey="label"
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={6}
+                  tick={{ fontSize: 11 }}
+                />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  width={50}
+                  tick={{ fontSize: 11 }}
+                  tickFormatter={(v: number) => formatCompactCurrency(v)}
+                />
+                <ChartTooltip
+                  content={
+                    <ChartTooltipContent
+                      formatter={renderCurrencyTooltip(portfolioConfig)}
                     />
                   }
                 />
@@ -258,7 +381,7 @@ export function UnifiedBreakdown({
               >
                 <CartesianGrid vertical={false} strokeDasharray="3 3" />
                 <XAxis
-                  dataKey="yearLabel"
+                  dataKey="label"
                   tickLine={false}
                   axisLine={false}
                   tickMargin={6}
@@ -274,7 +397,7 @@ export function UnifiedBreakdown({
                 <ChartTooltip
                   content={
                     <ChartTooltipContent
-                      formatter={(value) => formatCurrency(Number(value))}
+                      formatter={renderCurrencyTooltip(loanConfig)}
                     />
                   }
                 />
@@ -284,7 +407,7 @@ export function UnifiedBreakdown({
                   dataKey="principalPaid"
                   stroke="var(--color-principalPaid)"
                   strokeWidth={2}
-                  dot={false}
+                  dot={loanChartData.length <= 1}
                   activeDot={{ r: 4 }}
                 />
                 <Line
@@ -292,7 +415,7 @@ export function UnifiedBreakdown({
                   dataKey="interestPaid"
                   stroke="var(--color-interestPaid)"
                   strokeWidth={2}
-                  dot={false}
+                  dot={loanChartData.length <= 1}
                   activeDot={{ r: 4 }}
                 />
               </LineChart>

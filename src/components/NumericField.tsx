@@ -63,10 +63,11 @@ export function NumericField({
 
     let nextDraft = raw
     if (useCommas) {
-      const nonCommaBeforeCursor = raw
+      const sanitizedRaw = integerOnly ? raw.replace(/\./g, '') : raw
+      const nonCommaBeforeCursor = sanitizedRaw
         .slice(0, cursorPos)
         .replace(/,/g, '').length
-      nextDraft = formatRawNumberWithCommas(raw)
+      nextDraft = formatRawNumberWithCommas(sanitizedRaw)
 
       requestAnimationFrame(() => {
         const el = inputRef.current
@@ -79,6 +80,15 @@ export function NumericField({
         }
         el.setSelectionRange(pos, pos)
       })
+    } else if (integerOnly) {
+      nextDraft = raw.replace(/\D/g, '')
+    } else {
+      const cleaned = raw.replace(/[^\d.]/g, '')
+      const dotIdx = cleaned.indexOf('.')
+      nextDraft =
+        dotIdx === -1
+          ? cleaned
+          : `${cleaned.slice(0, dotIdx + 1)}${cleaned.slice(dotIdx + 1).replace(/\./g, '')}`
     }
 
     setDraft(nextDraft)

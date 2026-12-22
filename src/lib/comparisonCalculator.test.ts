@@ -119,4 +119,42 @@ describe('calculateComparison', () => {
       2,
     )
   })
+
+  it('continues compounding loanInvestValue when plan tenure is shorter than loan tenure', () => {
+    const loanInputs: LoanInputs = {
+      purchasePrice: 600_000,
+      downPayment: 0,
+      tenureMonths: 60,
+      interestRate: 9,
+      processingFee: 0,
+    }
+    const plan: InvestmentPlan = {
+      tenureMonths: 36,
+      buckets: [
+        { type: 'fd', enabled: false, amount: 0, returnRate: 7, taxRate: 30 },
+        { type: 'bond', enabled: false, amount: 0, returnRate: 8.5, taxRate: 30 },
+        { type: 'sip', enabled: false, amount: 0, returnRate: 12, taxRate: 12.5 },
+        {
+          type: 'lumpsum_mf',
+          enabled: true,
+          amount: 600_000,
+          returnRate: 12,
+          taxRate: 0,
+        },
+      ],
+    }
+
+    const comp = calculateComparison(
+      loanInputs,
+      calculateLoanSummary(loanInputs),
+      plan,
+      calculatePortfolioSummary(plan),
+    )
+
+    expect(comp.horizonMonths).toBe(60)
+    expect(comp.yearlyTimeline[4].loanInvestValue).toBeGreaterThan(
+      comp.yearlyTimeline[2].loanInvestValue,
+    )
+    expect(comp.winner).toBe('loan_invest')
+  })
 })

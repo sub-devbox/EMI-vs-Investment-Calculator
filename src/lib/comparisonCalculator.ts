@@ -85,15 +85,14 @@ export function calculateComparison(
   plan: InvestmentPlan,
   portfolio: PortfolioSummary,
 ): ComparisonSummary {
-  const horizonMonths = Math.max(
-    loanInputs.tenureMonths,
-    plan.tenureMonths,
-  )
+  const loanTenure = Math.max(1, Math.round(loanInputs.tenureMonths))
+  const planTenure = Math.max(1, Math.round(plan.tenureMonths))
+  const horizonMonths = Math.max(loanTenure, planTenure)
 
   const effectiveMonthlyRate = solveEffectiveMonthlyRate(
     portfolio.lumpSumAllocated,
     portfolio.monthlySipTotal,
-    plan.tenureMonths,
+    planTenure,
     portfolio.totalFutureValue,
   )
   const effectivePostTaxAnnualRate = effectiveMonthlyRate * 12 * 100
@@ -112,6 +111,9 @@ export function calculateComparison(
   const lastLoanRow =
     loanSummary.monthlyBreakdown[loanSummary.monthlyBreakdown.length - 1]
 
+  let extendedLoanInvestValue = lastInvRow ? lastInvRow.value : 0
+  const totalInvestedInPlan = lastInvRow ? lastInvRow.invested : 0
+
   for (let month = 1; month <= horizonMonths; month++) {
     if (effectiveMonthlyRate > 0) {
       optionACorpus *= 1 + effectiveMonthlyRate
@@ -119,17 +121,26 @@ export function calculateComparison(
 
     const loanRow = loanSummary.monthlyBreakdown[month - 1]
     const savedEmi = loanRow ? loanRow.emiPaid : 0
-    const matchingSip =
-      month <= plan.tenureMonths ? portfolio.monthlySipTotal : 0
+    const matchingSip = month <= planTenure ? portfolio.monthlySipTotal : 0
     optionACorpus += savedEmi + matchingSip
 
     if (loanRow) {
       cumulativeLoanCost += loanRow.interestPaid
     }
 
-    const invRow = portfolio.monthlyBreakdown[month - 1] ?? lastInvRow
-    const loanInvestValue = invRow ? invRow.value : 0
-    const investmentGain = invRow ? invRow.gain : 0
+    const invRow = portfolio.monthlyBreakdown[month - 1]
+    let loanInvestValue: number
+    let investmentGain: number
+    if (invRow) {
+      loanInvestValue = invRow.value
+      investmentGain = invRow.gain
+    } else {
+      if (effectiveMonthlyRate > 0) {
+        extendedLoanInvestValue *= 1 + effectiveMonthlyRate
+      }
+      loanInvestValue = extendedLoanInvestValue
+      investmentGain = extendedLoanInvestValue - totalInvestedInPlan
+    }
     const cumulativeLoanOutflow = loanRow
       ? loanRow.cumulativeOutflow
       : (lastLoanRow?.cumulativeOutflow ?? 0)
