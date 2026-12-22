@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
@@ -40,6 +39,7 @@ interface NumericFieldProps {
   useCommas?: boolean
   helperText?: string
   headerAction?: React.ReactNode
+  className?: string
 }
 
 function NumericField({
@@ -55,6 +55,7 @@ function NumericField({
   useCommas = false,
   helperText,
   headerAction,
+  className = '',
 }: NumericFieldProps) {
   const formatDisplay = (num: number) =>
     useCommas ? formatWithCommas(num) : String(num)
@@ -119,11 +120,11 @@ function NumericField({
   }
 
   return (
-    <div className="space-y-1.5">
-      <div className="flex min-h-7 items-center justify-between gap-2">
+    <div className={`space-y-1 ${className}`}>
+      <div className="flex min-h-6 items-center justify-between gap-1.5">
         <Label
           htmlFor={id}
-          className="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+          className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase"
         >
           {label}
         </Label>
@@ -131,7 +132,7 @@ function NumericField({
       </div>
       <div className="relative flex items-center">
         {prefix && (
-          <span className="pointer-events-none absolute left-3 text-sm font-medium text-muted-foreground">
+          <span className="pointer-events-none absolute left-2.5 text-xs font-medium text-muted-foreground">
             {prefix}
           </span>
         )}
@@ -145,10 +146,10 @@ function NumericField({
           onFocus={handleFocus}
           onChange={handleChange}
           onBlur={handleBlur}
-          className={`h-10 font-medium tabular-nums ${prefix ? 'pl-8' : ''} ${suffix ? 'pr-8' : ''}`}
+          className={`h-9 text-sm font-medium tabular-nums ${prefix ? 'pl-6' : ''} ${suffix ? 'pr-7' : ''}`}
         />
         {suffix && (
-          <span className="pointer-events-none absolute right-3 text-sm font-medium text-muted-foreground">
+          <span className="pointer-events-none absolute right-2.5 text-xs font-medium text-muted-foreground">
             {suffix}
           </span>
         )}
@@ -180,40 +181,36 @@ export function LoanForm({ inputs, onChange, onReset }: LoanFormProps) {
   }
 
   return (
-    <Card className="shadow-xs">
-      <CardHeader className="flex flex-row items-start justify-between gap-4 pb-4">
-        <div className="flex items-center gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Landmark className="size-4" />
+    <Card className="py-3 shadow-xs sm:py-4">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 px-3 pb-2.5 sm:px-4">
+        <div className="flex items-center gap-2">
+          <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+            <Landmark className="size-3.5" />
           </div>
-          <div>
-            <CardTitle className="text-base">Purchase &amp; Loan Inputs</CardTitle>
-            <CardDescription className="text-xs">
-              Values are saved automatically in your browser.
-            </CardDescription>
-          </div>
+          <CardTitle className="text-sm font-semibold">Loan Inputs</CardTitle>
         </div>
 
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="xs"
           onClick={onReset}
-          className="gap-1.5"
+          className="h-7 gap-1 px-2 text-xs"
         >
-          <RotateCcw className="size-3.5" />
+          <RotateCcw className="size-3" />
           Reset
         </Button>
       </CardHeader>
 
-      <CardContent className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+      <CardContent className="px-3 sm:px-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
           <NumericField
             id={`${uid}-purchase-price`}
             label="Purchase Price"
             value={inputs.purchasePrice}
             prefix={symbol}
             useCommas
+            className="col-span-2"
             onCommit={(purchasePrice) => update({ purchasePrice })}
           />
 
@@ -224,8 +221,17 @@ export function LoanForm({ inputs, onChange, onReset }: LoanFormProps) {
             prefix={symbol}
             max={inputs.purchasePrice}
             useCommas
-            helperText={`Loan amount: ${formatCurrency(loanPrincipal)}`}
+            helperText={`Loan: ${formatCurrency(loanPrincipal)}`}
             onCommit={(downPayment) => update({ downPayment })}
+          />
+
+          <NumericField
+            id={`${uid}-processing-fee`}
+            label="Processing Fee"
+            value={inputs.processingFee}
+            prefix={symbol}
+            useCommas
+            onCommit={(processingFee) => update({ processingFee })}
           />
 
           <NumericField
@@ -247,11 +253,11 @@ export function LoanForm({ inputs, onChange, onReset }: LoanFormProps) {
                 value={tenureUnit}
                 onValueChange={(v) => setTenureUnit(v as TenureUnit)}
               >
-                <TabsList className="h-7 p-0.5">
-                  <TabsTrigger value="years" className="h-6 px-2 text-xs">
+                <TabsList className="h-6 p-0.5">
+                  <TabsTrigger value="years" className="h-5 px-1.5 text-[11px]">
                     Yrs
                   </TabsTrigger>
-                  <TabsTrigger value="months" className="h-6 px-2 text-xs">
+                  <TabsTrigger value="months" className="h-5 px-1.5 text-[11px]">
                     Mos
                   </TabsTrigger>
                 </TabsList>
@@ -261,20 +267,11 @@ export function LoanForm({ inputs, onChange, onReset }: LoanFormProps) {
 
           <NumericField
             id={`${uid}-interest-rate`}
-            label="Interest Rate (p.a.)"
+            label="Interest (p.a.)"
             value={inputs.interestRate}
             suffix="%"
             max={50}
             onCommit={(interestRate) => update({ interestRate })}
-          />
-
-          <NumericField
-            id={`${uid}-processing-fee`}
-            label="Processing Fee"
-            value={inputs.processingFee}
-            prefix={symbol}
-            useCommas
-            onCommit={(processingFee) => update({ processingFee })}
           />
         </div>
       </CardContent>

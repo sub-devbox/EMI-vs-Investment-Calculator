@@ -28,17 +28,17 @@ export function App() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b bg-card/60 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <Scale className="size-5" />
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-3 py-2.5 sm:px-6 sm:py-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <Scale className="size-4" />
             </div>
             <div>
-              <h1 className="text-lg font-bold tracking-tight sm:text-xl">
-                Cash vs. Loan &amp; Investment Calculator
+              <h1 className="text-base font-bold tracking-tight sm:text-lg">
+                Loan &amp; EMI Calculator
               </h1>
-              <p className="text-xs text-muted-foreground sm:text-sm">
-                Purchase &amp; loan EMI breakdown with local storage.
+              <p className="hidden text-xs text-muted-foreground sm:block">
+                Purchase &amp; loan EMI breakdown saved locally.
               </p>
             </div>
           </div>
@@ -46,20 +46,25 @@ export function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6">
-        <LoanHeroCard
-          summary={summary}
-          tenureMonths={inputs.tenureMonths}
-          interestRate={inputs.interestRate}
-        />
+      <main className="mx-auto max-w-5xl px-3 py-3 sm:px-6 sm:py-5">
+        <div className="grid gap-3 sm:gap-4 lg:grid-cols-12 lg:items-start">
+          <div className="space-y-3 sm:space-y-4 lg:col-span-5">
+            <LoanHeroCard
+              summary={summary}
+              tenureMonths={inputs.tenureMonths}
+              interestRate={inputs.interestRate}
+            />
+            <LoanForm
+              inputs={inputs}
+              onChange={handleChange}
+              onReset={handleReset}
+            />
+          </div>
 
-        <LoanForm
-          inputs={inputs}
-          onChange={handleChange}
-          onReset={handleReset}
-        />
-
-        <LoanBreakdown summary={summary} />
+          <div className="lg:col-span-7">
+            <LoanBreakdown summary={summary} />
+          </div>
+        </div>
       </main>
     </div>
   )
