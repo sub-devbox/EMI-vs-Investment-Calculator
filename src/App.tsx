@@ -85,6 +85,7 @@ export function App() {
           comparison={comparison}
           loanSummary={loanSummary}
           lumpSumAllocated={portfolioSummary.lumpSumAllocated}
+          monthlySipTotal={portfolioSummary.monthlySipTotal}
         />
 
         <div className="grid gap-3 sm:gap-4 lg:grid-cols-12 lg:items-start">

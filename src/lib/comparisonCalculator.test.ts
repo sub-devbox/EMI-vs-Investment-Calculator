@@ -36,6 +36,12 @@ describe('calculateComparison', () => {
 
     expect(comp.winner).toBe('loan_invest')
     expect(comp.netAdvantage).toBeGreaterThan(0)
+    expect(comp.totalLoanCost).toBeCloseTo(loanSummary.totalCost, 2)
+    expect(comp.totalInvestmentGain).toBeCloseTo(portfolio.totalGain, 2)
+    expect(comp.netGainMinusCost).toBeCloseTo(
+      portfolio.totalGain - loanSummary.totalCost,
+      2,
+    )
     expect(comp.uninvestedPrincipal).toBe(0)
     expect(comp.effectivePostTaxAnnualRate).toBeCloseTo(12, 1)
     expect(comp.yearlyTimeline).toHaveLength(5)

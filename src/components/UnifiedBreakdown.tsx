@@ -37,9 +37,9 @@ interface UnifiedBreakdownProps {
 type ViewMode = 'comparison' | 'portfolio' | 'loan'
 
 const comparisonConfig = {
-  loanInvestValue: { label: 'Loan + Invest', color: 'var(--chart-1)' },
-  cashSavedEmiValue: { label: 'Cash + Saved EMI', color: 'var(--chart-3)' },
-  cumulativeLoanOutflow: { label: 'Loan Outflow', color: 'var(--chart-2)' },
+  investmentGain: { label: 'Inv. Gain (Post-Tax)', color: 'var(--chart-1)' },
+  cumulativeLoanCost: { label: 'Loan Cost (Int+Fee)', color: 'var(--chart-2)' },
+  gainMinusLoanCost: { label: 'Net P/L (Gain−Cost)', color: 'var(--chart-3)' },
 } satisfies ChartConfig
 
 const portfolioConfig = {
@@ -64,9 +64,9 @@ export function UnifiedBreakdown({
 
   const comparisonChartData = comparison.yearlyTimeline.map((row) => ({
     yearLabel: `Y${row.year}`,
-    loanInvestValue: Math.round(row.loanInvestValue),
-    cashSavedEmiValue: Math.round(row.cashSavedEmiValue),
-    cumulativeLoanOutflow: Math.round(row.cumulativeLoanOutflow),
+    investmentGain: Math.round(row.investmentGain),
+    cumulativeLoanCost: Math.round(row.cumulativeLoanCost),
+    gainMinusLoanCost: Math.round(row.gainMinusLoanCost),
   }))
 
   const portfolioChartData = portfolio.yearlyBreakdown.map((row) => ({
@@ -89,7 +89,7 @@ export function UnifiedBreakdown({
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-3 pb-2 sm:px-4">
           <CardTitle className="text-sm font-semibold">
             {view === 'comparison'
-              ? 'Loan + Invest vs. Cash + Saved EMI'
+              ? 'Investment Gain vs. Loan Cost'
               : view === 'portfolio'
                 ? 'Post-Tax Portfolio by Plan'
                 : 'Yearly Principal vs. Interest'}
@@ -144,28 +144,28 @@ export function UnifiedBreakdown({
                 <ChartLegend content={<ChartLegendContent />} />
                 <Area
                   type="monotone"
-                  dataKey="loanInvestValue"
-                  stroke="var(--color-loanInvestValue)"
-                  fill="var(--color-loanInvestValue)"
+                  dataKey="investmentGain"
+                  stroke="var(--color-investmentGain)"
+                  fill="var(--color-investmentGain)"
                   fillOpacity={0.16}
                   strokeWidth={2}
                 />
                 <Area
                   type="monotone"
-                  dataKey="cashSavedEmiValue"
-                  stroke="var(--color-cashSavedEmiValue)"
-                  fill="var(--color-cashSavedEmiValue)"
-                  fillOpacity={0.08}
+                  dataKey="cumulativeLoanCost"
+                  stroke="var(--color-cumulativeLoanCost)"
+                  fill="var(--color-cumulativeLoanCost)"
+                  fillOpacity={0.1}
                   strokeWidth={2}
-                  strokeDasharray="4 4"
                 />
                 <Area
                   type="monotone"
-                  dataKey="cumulativeLoanOutflow"
-                  stroke="var(--color-cumulativeLoanOutflow)"
-                  fill="var(--color-cumulativeLoanOutflow)"
-                  fillOpacity={0.1}
-                  strokeWidth={1.75}
+                  dataKey="gainMinusLoanCost"
+                  stroke="var(--color-gainMinusLoanCost)"
+                  fill="var(--color-gainMinusLoanCost)"
+                  fillOpacity={0.08}
+                  strokeWidth={2}
+                  strokeDasharray="4 4"
                 />
               </AreaChart>
             </ChartContainer>
@@ -304,13 +304,21 @@ export function UnifiedBreakdown({
                     <TableHead className="h-8 px-2">
                       {granularity === 'yearly' ? 'Yr' : 'Mo'}
                     </TableHead>
-                    <TableHead className="h-8 px-2 text-right">
-                      Loan + Inv
+                    <TableHead className="h-8 px-2 text-right whitespace-nowrap">
+                      Loan Outflow
                     </TableHead>
-                    <TableHead className="h-8 px-2 text-right">
-                      Cash + EMI
+                    <TableHead className="h-8 px-2 text-right whitespace-nowrap">
+                      Loan Cost
                     </TableHead>
-                    <TableHead className="h-8 px-2 text-right">Net</TableHead>
+                    <TableHead className="h-8 px-2 text-right whitespace-nowrap">
+                      Inv. Value
+                    </TableHead>
+                    <TableHead className="h-8 px-2 text-right whitespace-nowrap">
+                      Inv. Gain
+                    </TableHead>
+                    <TableHead className="h-8 px-2 text-right whitespace-nowrap">
+                      Net P/L
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -318,16 +326,20 @@ export function UnifiedBreakdown({
                     ? comparison.yearlyTimeline.map((r) => ({
                         key: r.year,
                         label: `Y${r.year}`,
-                        loanInvest: r.loanInvestValue,
-                        cashEmi: r.cashSavedEmiValue,
-                        net: r.netAdvantage,
+                        loanOutflow: r.cumulativeLoanOutflow,
+                        loanCost: r.cumulativeLoanCost,
+                        invValue: r.loanInvestValue,
+                        invGain: r.investmentGain,
+                        net: r.gainMinusLoanCost,
                       }))
                     : comparison.monthlyTimeline.map((r) => ({
                         key: r.month,
                         label: `M${r.month}`,
-                        loanInvest: r.loanInvestValue,
-                        cashEmi: r.cashSavedEmiValue,
-                        net: r.netAdvantage,
+                        loanOutflow: r.cumulativeLoanOutflow,
+                        loanCost: r.cumulativeLoanCost,
+                        invValue: r.loanInvestValue,
+                        invGain: r.investmentGain,
+                        net: r.gainMinusLoanCost,
                       }))
                   ).map((row) => (
                     <TableRow key={row.key}>
@@ -335,10 +347,16 @@ export function UnifiedBreakdown({
                         {row.label}
                       </TableCell>
                       <TableCell className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">
-                        {formatCurrency(row.loanInvest)}
+                        {formatCurrency(row.loanOutflow)}
                       </TableCell>
-                      <TableCell className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">
-                        {formatCurrency(row.cashEmi)}
+                      <TableCell className="px-2 py-1.5 text-right text-rose-600 tabular-nums whitespace-nowrap dark:text-rose-400">
+                        {formatCurrency(row.loanCost)}
+                      </TableCell>
+                      <TableCell className="px-2 py-1.5 text-right font-medium tabular-nums whitespace-nowrap">
+                        {formatCurrency(row.invValue)}
+                      </TableCell>
+                      <TableCell className="px-2 py-1.5 text-right text-emerald-600 tabular-nums whitespace-nowrap dark:text-emerald-400">
+                        +{formatCurrency(row.invGain)}
                       </TableCell>
                       <TableCell
                         className={`px-2 py-1.5 text-right font-medium tabular-nums whitespace-nowrap ${

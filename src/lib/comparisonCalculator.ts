@@ -10,6 +10,9 @@ export interface ComparisonMonthlyRow {
   loanInvestValue: number
   cashSavedEmiValue: number
   cumulativeLoanOutflow: number
+  cumulativeLoanCost: number
+  investmentGain: number
+  gainMinusLoanCost: number
   netAdvantage: number
 }
 
@@ -18,6 +21,9 @@ export interface ComparisonYearlyRow {
   loanInvestValue: number
   cashSavedEmiValue: number
   cumulativeLoanOutflow: number
+  cumulativeLoanCost: number
+  investmentGain: number
+  gainMinusLoanCost: number
   netAdvantage: number
 }
 
@@ -26,6 +32,9 @@ export interface ComparisonSummary {
   netAdvantage: number
   loanInvestFinalValue: number
   cashSavedEmiFinalValue: number
+  totalLoanCost: number
+  totalInvestmentGain: number
+  netGainMinusCost: number
   effectivePostTaxAnnualRate: number
   uninvestedPrincipal: number
   horizonMonths: number
@@ -89,11 +98,11 @@ export function calculateComparison(
   )
   const effectivePostTaxAnnualRate = effectiveMonthlyRate * 12 * 100
 
-  // Option A (Pay Cash + Saved EMI):
-  // Avoids processing fee + keeps any lump-sum capital allocated above loanPrincipal.
   let optionACorpus =
     loanSummary.processingFee +
     Math.max(0, portfolio.lumpSumAllocated - loanSummary.loanAmount)
+
+  let cumulativeLoanCost = loanSummary.processingFee
 
   const monthlyTimeline: ComparisonMonthlyRow[] = []
   const yearlyTimeline: ComparisonYearlyRow[] = []
@@ -114,11 +123,17 @@ export function calculateComparison(
       month <= plan.tenureMonths ? portfolio.monthlySipTotal : 0
     optionACorpus += savedEmi + matchingSip
 
+    if (loanRow) {
+      cumulativeLoanCost += loanRow.interestPaid
+    }
+
     const invRow = portfolio.monthlyBreakdown[month - 1] ?? lastInvRow
     const loanInvestValue = invRow ? invRow.value : 0
+    const investmentGain = invRow ? invRow.gain : 0
     const cumulativeLoanOutflow = loanRow
       ? loanRow.cumulativeOutflow
       : (lastLoanRow?.cumulativeOutflow ?? 0)
+    const gainMinusLoanCost = investmentGain - cumulativeLoanCost
     const netAdvantage = loanInvestValue - optionACorpus
 
     monthlyTimeline.push({
@@ -126,6 +141,9 @@ export function calculateComparison(
       loanInvestValue,
       cashSavedEmiValue: optionACorpus,
       cumulativeLoanOutflow,
+      cumulativeLoanCost,
+      investmentGain,
+      gainMinusLoanCost,
       netAdvantage,
     })
 
@@ -135,6 +153,9 @@ export function calculateComparison(
         loanInvestValue,
         cashSavedEmiValue: optionACorpus,
         cumulativeLoanOutflow,
+        cumulativeLoanCost,
+        investmentGain,
+        gainMinusLoanCost,
         netAdvantage,
       })
     }
@@ -159,6 +180,9 @@ export function calculateComparison(
     netAdvantage,
     loanInvestFinalValue: last.loanInvestValue,
     cashSavedEmiFinalValue: last.cashSavedEmiValue,
+    totalLoanCost: last.cumulativeLoanCost,
+    totalInvestmentGain: last.investmentGain,
+    netGainMinusCost: last.gainMinusLoanCost,
     effectivePostTaxAnnualRate,
     uninvestedPrincipal,
     horizonMonths,
