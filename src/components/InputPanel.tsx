@@ -323,9 +323,9 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
     scenario.loan.processingFee * (scenario.loan.feeGstEnabled ? 1.18 : 1)
   const foreclosureActive = scenario.loan.foreclosureMonth !== null
   const liquidityActive = scenario.loan.initialCapital !== null
-  const invMode = scenario.investment.mode
-  const showLumpSum = invMode === 'lumpsum' || invMode === 'hybrid'
-  const showSip = invMode === 'sip' || invMode === 'hybrid'
+  const invMode =
+    scenario.investment.mode === 'sip' ? 'lumpsum' : scenario.investment.mode
+  const showSip = invMode === 'hybrid'
 
   const activeAdvancedCount = [
     foreclosureActive,
@@ -438,22 +438,20 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                   <Link2 className="size-3" />
                   Match Loan
                 </span>
-                {showLumpSum && (
-                  <div className="flex items-center gap-1.5">
-                    <Switch
-                      id={`${uid}-match-loan`}
-                      size="sm"
-                      checked={isAmountSynced}
-                      onCheckedChange={handleMatchLoanChange}
-                    />
-                    <Label
-                      htmlFor={`${uid}-match-loan`}
-                      className="cursor-pointer text-xs font-medium"
-                    >
-                      Amount
-                    </Label>
-                  </div>
-                )}
+                <div className="flex items-center gap-1.5">
+                  <Switch
+                    id={`${uid}-match-loan`}
+                    size="sm"
+                    checked={isAmountSynced}
+                    onCheckedChange={handleMatchLoanChange}
+                  />
+                  <Label
+                    htmlFor={`${uid}-match-loan`}
+                    className="cursor-pointer text-xs font-medium"
+                  >
+                    Amount
+                  </Label>
+                </div>
                 <div className="flex items-center gap-1.5">
                   <Switch
                     id={`${uid}-match-loan-tenure`}
@@ -474,24 +472,22 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
 
           <CardContent className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              {showLumpSum && (
-                <NumericField
-                  id={`${uid}-inv-amount`}
-                  label={
-                    invMode === 'hybrid'
-                      ? 'Initial Lump Sum'
-                      : 'Investment Amount'
-                  }
-                  value={scenario.investment.amount}
-                  prefix={symbol}
-                  useCommas
-                  disabled={isAmountSynced}
-                  onCommit={(amount) => {
-                    setSyncAmountPref(false)
-                    updateInvestment({ amount })
-                  }}
-                />
-              )}
+              <NumericField
+                id={`${uid}-inv-amount`}
+                label={
+                  invMode === 'hybrid'
+                    ? 'Initial Lump Sum'
+                    : 'Investment Amount'
+                }
+                value={scenario.investment.amount}
+                prefix={symbol}
+                useCommas
+                disabled={isAmountSynced}
+                onCommit={(amount) => {
+                  setSyncAmountPref(false)
+                  updateInvestment({ amount })
+                }}
+              />
               {showSip && (
                 <NumericField
                   id={`${uid}-inv-sip`}
@@ -783,17 +779,16 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                     onValueChange={(value) => {
                       const nextMode = value as InvestmentMode
                       const nextSip =
-                        nextMode !== 'lumpsum' &&
+                        nextMode === 'hybrid' &&
                         scenario.investment.sipAmount === 0
                           ? 10_000
                           : scenario.investment.sipAmount
                       updateInvestment({ mode: nextMode, sipAmount: nextSip })
                     }}
                   >
-                    <TabsList className="grid w-full grid-cols-3">
+                    <TabsList className="grid w-full grid-cols-2">
                       <TabsTrigger value="lumpsum">Lump Sum</TabsTrigger>
-                      <TabsTrigger value="sip">SIP</TabsTrigger>
-                      <TabsTrigger value="hybrid">Hybrid</TabsTrigger>
+                      <TabsTrigger value="hybrid">Lump Sum + SIP</TabsTrigger>
                     </TabsList>
                   </Tabs>
                 </div>
