@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Car } from 'lucide-react'
+import { Scale } from 'lucide-react'
 import { ComparisonCharts } from '@/components/ComparisonCharts'
 import { InputPanel } from '@/components/InputPanel'
 import { ResultsSummary } from '@/components/ResultsSummary'
@@ -26,7 +26,7 @@ export function App() {
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
             <div className="flex items-center gap-3">
               <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <Car className="size-5" />
+                <Scale className="size-5" />
               </div>
               <div>
                 <h1 className="text-lg font-bold tracking-tight sm:text-xl">
@@ -69,6 +69,15 @@ export function App() {
                     {formatCurrency(scenario.loan.amount)}
                   </dd>
                 </div>
+                {scenario.loan.downPaymentPercent > 0 && (
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">Down Payment</dt>
+                    <dd className="font-medium tabular-nums">
+                      {scenario.loan.downPaymentPercent}% (
+                      {formatCurrency(comparison.loan.downPayment)})
+                    </dd>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Tenure</dt>
                   <dd className="font-medium tabular-nums">
@@ -85,9 +94,19 @@ export function App() {
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Processing Fee</dt>
                   <dd className="font-medium tabular-nums">
-                    {formatCurrency(scenario.loan.processingFee)}
+                    {formatCurrency(comparison.loan.effectiveFee)}
+                    {scenario.loan.feeGstEnabled ? ' (incl. GST)' : ''}
                   </dd>
                 </div>
+                {scenario.loan.foreclosureMonth !== null && (
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">Early Foreclosure</dt>
+                    <dd className="font-medium tabular-nums">
+                      Month {scenario.loan.foreclosureMonth} (
+                      {scenario.loan.foreclosurePenaltyPercent}% penalty)
+                    </dd>
+                  </div>
+                )}
               </dl>
             </div>
 

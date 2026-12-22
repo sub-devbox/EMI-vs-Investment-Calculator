@@ -56,7 +56,7 @@ export function ResultsSummary({ result }: ResultsSummaryProps) {
             badgeClass:
               'bg-rose-600/15 text-rose-700 border-rose-600/30 dark:text-rose-400',
             borderClass: 'border-rose-500/40 bg-rose-500/5',
-            headline: `Paying Cash + Investing Saved EMI saves you ${absNet} post-tax`,
+            headline: `Paying Cash + Investing Saved EMI saves ${absNet} post-tax`,
             icon: (
               <ArrowDownRight className="size-5 text-rose-600 dark:text-rose-400" />
             ),
@@ -116,9 +116,9 @@ export function ResultsSummary({ result }: ResultsSummaryProps) {
                 <Info className="size-3.5" />
               </TooltipTrigger>
               <TooltipContent className="max-w-xs">
-                Compares Path B (Loan + Post-Tax Lump-Sum Corpus) against Path A
-                (Cash Purchase + Post-Tax Saved-EMI SIP &amp; Avoided Upfront Fee)
-                under exact cash-flow parity.
+                Compares taking the loan and investing your retained capital
+                against paying cash upfront and investing the saved monthly EMIs
+                (plus avoided upfront fees) at the same return and tax rules.
               </TooltipContent>
             </Tooltip>
           </CardDescription>
@@ -133,7 +133,7 @@ export function ResultsSummary({ result }: ResultsSummaryProps) {
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <div>
             <p className="font-semibold">
-              Liquidity Breach in Cash Path (Path A)
+              Safety Buffer Warning (Paying Cash)
             </p>
             <p className="text-xs opacity-90">
               Paying cash upfront leaves{' '}
@@ -214,7 +214,7 @@ export function ResultsSummary({ result }: ResultsSummaryProps) {
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            Post-Tax Path B (Loan) − Path A (Cash)
+            Loan + Invest − Pay Cash + SIP
           </CardContent>
         </Card>
       </div>

@@ -95,17 +95,17 @@ export function ScenarioActions({
         }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
-        className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 transition-colors ${
+        className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 transition-colors ${
           isDragging
             ? 'border-primary bg-accent/50'
-            : 'border-dashed border-border bg-card'
+            : 'border-border bg-card/60'
         }`}
       >
-        <div className="text-sm text-muted-foreground">
-          Save or reload your scenario as JSON (or drag &amp; drop a{' '}
-          <code className="rounded bg-muted px-1 py-0.5 text-xs">.json</code>{' '}
-          file here).
-        </div>
+        <span className="text-xs text-muted-foreground">
+          {isDragging
+            ? 'Drop JSON file to load scenario'
+            : 'Scenario actions (drag & drop JSON supported)'}
+        </span>
 
         <div className="flex flex-wrap items-center gap-2">
           <input
@@ -119,13 +119,24 @@ export function ScenarioActions({
 
           <Button
             type="button"
-            variant="default"
+            variant="outline"
             size="sm"
             onClick={() => downloadScenarioJson(scenario)}
             className="gap-1.5"
           >
-            <Download className="size-4" />
-            Download JSON
+            <Download className="size-3.5" />
+            Save JSON
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => fileInputRef.current?.click()}
+            className="gap-1.5"
+          >
+            <Upload className="size-3.5" />
+            Load JSON
           </Button>
 
           <Button
@@ -136,19 +147,8 @@ export function ScenarioActions({
             onClick={() => void handleExportPdf()}
             className="gap-1.5"
           >
-            <FileDown className="size-4" />
+            <FileDown className="size-3.5" />
             {isExportingPdf ? 'Exporting...' : 'Export PDF'}
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => fileInputRef.current?.click()}
-            className="gap-1.5"
-          >
-            <Upload className="size-4" />
-            Upload JSON
           </Button>
 
           <Button
@@ -164,7 +164,7 @@ export function ScenarioActions({
             }}
             className="gap-1.5"
           >
-            <RotateCcw className="size-4" />
+            <RotateCcw className="size-3.5" />
             Reset
           </Button>
         </div>

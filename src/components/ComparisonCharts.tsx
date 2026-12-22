@@ -7,6 +7,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  ReferenceLine,
   XAxis,
   YAxis,
 } from 'recharts'
@@ -28,7 +29,6 @@ import {
 } from '@/components/ui/chart'
 import {
   Collapsible,
-  CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 import {
@@ -218,6 +218,7 @@ export function ComparisonCharts({ result }: ComparisonChartsProps) {
                     />
                   }
                 />
+                <ReferenceLine y={0} stroke="var(--border)" />
                 <Bar dataKey="amount" radius={[6, 6, 0, 0]}>
                   {summaryBarData.map((entry) => (
                     <Cell key={entry.metric} fill={entry.fill} />
@@ -264,7 +265,7 @@ export function ComparisonCharts({ result }: ComparisonChartsProps) {
             </CollapsibleTrigger>
           </CardHeader>
 
-          <CollapsibleContent>
+          <div className={tableOpen ? 'block' : 'hidden print:block'}>
             <CardContent className="space-y-3 pt-0">
               <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
                 <Tabs
@@ -371,58 +372,7 @@ export function ComparisonCharts({ result }: ComparisonChartsProps) {
                 </Table>
               </div>
             </CardContent>
-          </CollapsibleContent>
-
-          {!tableOpen && (
-            <CardContent className="hidden pt-0 print:block">
-              <div className="rounded-md border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Year</TableHead>
-                      <TableHead className="text-right">
-                        Investment Corpus
-                      </TableHead>
-                      <TableHead className="text-right">
-                        Investment Gain
-                      </TableHead>
-                      <TableHead className="text-right">Loan Outflow</TableHead>
-                      <TableHead className="text-right">
-                        Loan Cost (Int + Fee)
-                      </TableHead>
-                      <TableHead className="text-right">
-                        Saved EMI SIP
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {timelineData.map((row) => (
-                      <TableRow key={row.year}>
-                        <TableCell className="font-medium">
-                          Year {row.year}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatCurrency(row.investmentCorpus)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          +{formatCurrency(row.investmentGain)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatCurrency(row.cumulativeLoanOutflow)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatCurrency(row.loanCostToDate)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatCurrency(row.sipCorpus)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          )}
+          </div>
         </Card>
       </Collapsible>
     </div>

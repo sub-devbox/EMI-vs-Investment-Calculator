@@ -388,4 +388,21 @@ describe('compareOptions', () => {
     expect(result.breakEvenReturnRate).not.toBeNull()
     expect(result.sipAlternativeValue).toBeGreaterThan(1_600_000)
   })
+
+  it('retains avoided upfront fee in Path A when using pure SIP mode', () => {
+    const withFee = compareOptions(
+      { amount: 1_000_000, tenureMonths: 60, interestRate: 9, processingFee: 10_000 },
+      { mode: 'sip', amount: 0, sipAmount: 10_000, tenureMonths: 60, returnRate: 12 },
+    )
+    const withoutFee = compareOptions(
+      { amount: 1_000_000, tenureMonths: 60, interestRate: 9, processingFee: 0 },
+      { mode: 'sip', amount: 0, sipAmount: 10_000, tenureMonths: 60, returnRate: 12 },
+    )
+
+    const expectedFeeFv = 10_000 * Math.pow(1 + 0.12 / 12, 60)
+    expect(withFee.sipAlternativeValue - withoutFee.sipAlternativeValue).toBeCloseTo(
+      expectedFeeFv,
+      2,
+    )
+  })
 })

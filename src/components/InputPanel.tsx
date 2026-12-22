@@ -1,5 +1,14 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import { Landmark, Link2, Sparkles, TrendingUp } from 'lucide-react'
+import { useId, useRef, useState } from 'react'
+import {
+  ChevronDown,
+  ChevronUp,
+  Landmark,
+  Link2,
+  SlidersHorizontal,
+  Sparkles,
+  TrendingUp,
+} from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -8,6 +17,11 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -80,17 +94,18 @@ function NumericField({
   const [isFocused, setIsFocused] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    if (!isFocused) {
-      setDraft(formatDisplay(value))
-    }
-  }, [value, isFocused, useCommas])
+  const displayValue = isFocused ? draft : formatDisplay(value)
 
   const clampValue = (num: number) => {
     let next = Math.max(min, num)
     if (max !== undefined) next = Math.min(max, next)
     if (integerOnly) next = Math.round(next)
     return next
+  }
+
+  const handleFocus = () => {
+    setDraft(formatDisplay(value))
+    setIsFocused(true)
   }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -131,12 +146,9 @@ function NumericField({
     const stripped = draft.replace(/,/g, '').trim()
     const parsed = Number(stripped)
     if (!Number.isFinite(parsed) || stripped === '') {
-      setDraft(formatDisplay(value))
       return
     }
-    const clamped = clampValue(parsed)
-    onCommit(clamped)
-    setDraft(formatDisplay(clamped))
+    onCommit(clampValue(parsed))
   }
 
   return (
@@ -163,8 +175,8 @@ function NumericField({
           type="text"
           disabled={disabled}
           inputMode={integerOnly ? 'numeric' : 'decimal'}
-          value={draft}
-          onFocus={() => setIsFocused(true)}
+          value={displayValue}
+          onFocus={handleFocus}
           onChange={handleChange}
           onBlur={handleBlur}
           className={`h-10 font-medium tabular-nums ${prefix ? 'pl-8' : ''} ${suffix ? 'pr-8' : ''}`}
@@ -213,7 +225,7 @@ function TenureField({
       id={id}
       label={label}
       value={displayValue}
-      min={unit === 'years' ? 0.5 : 1}
+      min={unit === 'years' ? 0.08 : 1}
       max={unit === 'years' ? 40 : 480}
       integerOnly={unit === 'months'}
       disabled={disabled}
@@ -250,34 +262,17 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
   const uid = useId()
   const [loanUnit, setLoanUnit] = useState<TenureUnit>('years')
   const [invUnit, setInvUnit] = useState<TenureUnit>('years')
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [syncAmountPref, setSyncAmountPref] = useState(true)
+  const [syncTenurePref, setSyncTenurePref] = useState(true)
+
   const financedAmount = getFinancedAmount(scenario.loan)
-
-  const [matchLoan, setMatchLoan] = useState(
-    () => scenario.investment.amount === financedAmount,
-  )
-  const [matchLoanTenure, setMatchLoanTenure] = useState(
-    () => scenario.investment.tenureMonths === scenario.loan.tenureMonths,
-  )
+  const isAmountSynced =
+    syncAmountPref && scenario.investment.amount === financedAmount
+  const isTenureSynced =
+    syncTenurePref &&
+    scenario.investment.tenureMonths === scenario.loan.tenureMonths
   const symbol = getCurrencySymbol()
-
-  useEffect(() => {
-    if (matchLoan && scenario.investment.amount !== financedAmount) {
-      setMatchLoan(false)
-    }
-  }, [matchLoan, scenario.investment.amount, financedAmount])
-
-  useEffect(() => {
-    if (
-      matchLoanTenure &&
-      scenario.investment.tenureMonths !== scenario.loan.tenureMonths
-    ) {
-      setMatchLoanTenure(false)
-    }
-  }, [
-    matchLoanTenure,
-    scenario.investment.tenureMonths,
-    scenario.loan.tenureMonths,
-  ])
 
   const updateLoan = (patch: Partial<ScenarioData['loan']>) => {
     const nextLoan = { ...scenario.loan, ...patch }
@@ -290,8 +285,8 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
     const nextFinanced = getFinancedAmount(nextLoan)
     const nextInvestment = {
       ...scenario.investment,
-      ...(matchLoan ? { amount: nextFinanced } : {}),
-      ...(matchLoanTenure ? { tenureMonths: nextLoan.tenureMonths } : {}),
+      ...(isAmountSynced ? { amount: nextFinanced } : {}),
+      ...(isTenureSynced ? { tenureMonths: nextLoan.tenureMonths } : {}),
     }
     onChange({
       ...scenario,
@@ -308,14 +303,14 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
   }
 
   const handleMatchLoanChange = (checked: boolean) => {
-    setMatchLoan(checked)
+    setSyncAmountPref(checked)
     if (checked && scenario.investment.amount !== financedAmount) {
       updateInvestment({ amount: financedAmount })
     }
   }
 
   const handleMatchLoanTenureChange = (checked: boolean) => {
-    setMatchLoanTenure(checked)
+    setSyncTenurePref(checked)
     if (
       checked &&
       scenario.investment.tenureMonths !== scenario.loan.tenureMonths
@@ -331,60 +326,30 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
   const invMode = scenario.investment.mode
   const showLumpSum = invMode === 'lumpsum' || invMode === 'hybrid'
   const showSip = invMode === 'sip' || invMode === 'hybrid'
-  const invDescription =
-    invMode === 'sip'
-      ? 'Monthly SIP contributions compounded monthly, post-tax.'
-      : invMode === 'hybrid'
-        ? 'Initial lump-sum plus monthly SIP compounded monthly, post-tax.'
-        : 'Lump-sum parked cash compounded monthly, post-tax.'
+
+  const activeAdvancedCount = [
+    foreclosureActive,
+    liquidityActive,
+    invMode !== 'lumpsum',
+    !scenario.loan.feeGstEnabled,
+  ].filter(Boolean).length
 
   return (
     <section aria-label="Calculator parameters" className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card/60 px-4 py-3">
-        <div>
-          <h2 className="text-base font-semibold tracking-tight">
-            Scenario Parameters
-          </h2>
-          <p className="text-xs text-muted-foreground sm:text-sm">
-            Configure any purchase price, loan terms, fees, liquidity buffer,
-            and post-tax returns (in ₹ INR).
-          </p>
-        </div>
-      </div>
-
       <div className="grid gap-5 lg:grid-cols-2">
         <Card className="border-t-2 border-t-rose-500/70 shadow-xs">
           <CardHeader className="pb-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400">
-                  <Landmark className="size-4" />
-                </div>
-                <div>
-                  <CardTitle className="text-base">
-                    Purchase &amp; Loan Details
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    Reducing-balance EMI, down payment, fee GST, and guardrails.
-                  </CardDescription>
-                </div>
+            <div className="flex items-center gap-3">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400">
+                <Landmark className="size-4" />
               </div>
-
-              <div className="flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5">
-                <Switch
-                  id={`${uid}-fee-gst`}
-                  size="sm"
-                  checked={scenario.loan.feeGstEnabled}
-                  onCheckedChange={(feeGstEnabled) =>
-                    updateLoan({ feeGstEnabled })
-                  }
-                />
-                <Label
-                  htmlFor={`${uid}-fee-gst`}
-                  className="cursor-pointer text-xs font-medium"
-                >
-                  18% GST on Fees
-                </Label>
+              <div>
+                <CardTitle className="text-base">
+                  Purchase &amp; Loan
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Purchase price, down payment, tenure, and interest rate.
+                </CardDescription>
               </div>
             </div>
           </CardHeader>
@@ -399,7 +364,7 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                 useCommas
                 helperText={
                   scenario.loan.downPaymentPercent > 0
-                    ? `Financed principal: ${formatCurrency(financedAmount)}`
+                    ? `Loan amount: ${formatCurrency(financedAmount)}`
                     : undefined
                 }
                 onCommit={(amount) => updateLoan({ amount })}
@@ -413,7 +378,7 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                 helperText={
                   scenario.loan.downPaymentPercent > 0
                     ? `Upfront cash: ${formatCurrency(scenario.loan.amount - financedAmount)}`
-                    : '0% (100% financed)'
+                    : '0% (fully financed)'
                 }
                 onCommit={(downPaymentPercent) =>
                   updateLoan({ downPaymentPercent })
@@ -437,140 +402,33 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
               />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
-              <NumericField
-                id={`${uid}-loan-fee`}
-                label="Processing Fee"
-                value={scenario.loan.processingFee}
-                prefix={symbol}
-                useCommas
-                helperText={
-                  scenario.loan.feeGstEnabled && scenario.loan.processingFee > 0
-                    ? `With 18% GST: ${formatCurrency(effectiveFee)}`
-                    : undefined
-                }
-                onCommit={(processingFee) => updateLoan({ processingFee })}
-              />
-
-              <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <Label
-                    htmlFor={`${uid}-foreclose-toggle`}
-                    className="cursor-pointer text-xs font-medium"
-                  >
-                    Early Foreclosure
-                  </Label>
-                  <Switch
-                    id={`${uid}-foreclose-toggle`}
-                    size="sm"
-                    disabled={scenario.loan.tenureMonths <= 1}
-                    checked={foreclosureActive}
-                    onCheckedChange={(checked) =>
-                      updateLoan({
-                        foreclosureMonth: checked
-                          ? Math.max(
-                              1,
-                              Math.min(
-                                24,
-                                scenario.loan.tenureMonths - 1,
-                              ),
-                            )
-                          : null,
-                      })
-                    }
-                  />
-                </div>
-                {foreclosureActive && (
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <NumericField
-                      id={`${uid}-foreclose-month`}
-                      label="Month"
-                      value={scenario.loan.foreclosureMonth ?? 1}
-                      min={1}
-                      max={Math.max(1, scenario.loan.tenureMonths - 1)}
-                      integerOnly
-                      onCommit={(foreclosureMonth) =>
-                        updateLoan({ foreclosureMonth })
-                      }
-                    />
-                    <NumericField
-                      id={`${uid}-foreclose-penalty`}
-                      label="Penalty"
-                      value={scenario.loan.foreclosurePenaltyPercent}
-                      suffix="%"
-                      max={10}
-                      onCommit={(foreclosurePenaltyPercent) =>
-                        updateLoan({ foreclosurePenaltyPercent })
-                      }
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
-              <div className="flex items-center justify-between gap-2">
-                <Label
-                  htmlFor={`${uid}-liquidity-toggle`}
-                  className="cursor-pointer text-xs font-medium"
-                >
-                  Liquidity Buffer Guardrail (W₀ &amp; B_min)
-                </Label>
-                <Switch
-                  id={`${uid}-liquidity-toggle`}
-                  size="sm"
-                  checked={liquidityActive}
-                  onCheckedChange={(checked) =>
-                    updateLoan({
-                      initialCapital: checked
-                        ? Math.round(scenario.loan.amount * 1.2)
-                        : null,
-                      liquidityBuffer: checked
-                        ? Math.round(scenario.loan.amount * 0.3)
-                        : 0,
-                    })
-                  }
-                />
-              </div>
-              {liquidityActive && (
-                <div className="grid gap-3 pt-1 sm:grid-cols-2">
-                  <NumericField
-                    id={`${uid}-initial-capital`}
-                    label="Available Capital (W₀)"
-                    value={scenario.loan.initialCapital ?? scenario.loan.amount}
-                    prefix={symbol}
-                    useCommas
-                    onCommit={(initialCapital) =>
-                      updateLoan({ initialCapital })
-                    }
-                  />
-                  <NumericField
-                    id={`${uid}-liquidity-buffer`}
-                    label="Min. Safety Buffer"
-                    value={scenario.loan.liquidityBuffer}
-                    prefix={symbol}
-                    useCommas
-                    onCommit={(liquidityBuffer) =>
-                      updateLoan({ liquidityBuffer })
-                    }
-                  />
-                </div>
-              )}
-            </div>
+            <NumericField
+              id={`${uid}-loan-fee`}
+              label="Processing Fee"
+              value={scenario.loan.processingFee}
+              prefix={symbol}
+              useCommas
+              helperText={
+                scenario.loan.feeGstEnabled && scenario.loan.processingFee > 0
+                  ? `Includes 18% GST: ${formatCurrency(effectiveFee)}`
+                  : undefined
+              }
+              onCommit={(processingFee) => updateLoan({ processingFee })}
+            />
           </CardContent>
         </Card>
 
         <Card className="border-t-2 border-t-emerald-500/70 shadow-xs">
-          <CardHeader className="pb-3">
+          <CardHeader className="pb-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                   <TrendingUp className="size-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-base">Investment Details</CardTitle>
+                  <CardTitle className="text-base">Investment</CardTitle>
                   <CardDescription className="text-xs">
-                    {invDescription}
+                    Expected returns and tax on retained capital.
                   </CardDescription>
                 </div>
               </div>
@@ -578,14 +436,14 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
               <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/40 px-2.5 py-1.5">
                 <span className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
                   <Link2 className="size-3" />
-                  Sync
+                  Match Loan
                 </span>
                 {showLumpSum && (
                   <div className="flex items-center gap-1.5">
                     <Switch
                       id={`${uid}-match-loan`}
                       size="sm"
-                      checked={matchLoan}
+                      checked={isAmountSynced}
                       onCheckedChange={handleMatchLoanChange}
                     />
                     <Label
@@ -600,7 +458,7 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                   <Switch
                     id={`${uid}-match-loan-tenure`}
                     size="sm"
-                    checked={matchLoanTenure}
+                    checked={isTenureSynced}
                     onCheckedChange={handleMatchLoanTenureChange}
                   />
                   <Label
@@ -615,39 +473,23 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
           </CardHeader>
 
           <CardContent className="space-y-4">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                Investment Plan
-              </Label>
-              <Tabs
-                value={invMode}
-                onValueChange={(value) => {
-                  const nextMode = value as InvestmentMode
-                  const nextSip =
-                    nextMode !== 'lumpsum' && scenario.investment.sipAmount === 0
-                      ? 10_000
-                      : scenario.investment.sipAmount
-                  updateInvestment({ mode: nextMode, sipAmount: nextSip })
-                }}
-              >
-                <TabsList className="grid w-full grid-cols-3">
-                  <TabsTrigger value="lumpsum">Lump Sum</TabsTrigger>
-                  <TabsTrigger value="sip">Monthly SIP</TabsTrigger>
-                  <TabsTrigger value="hybrid">Hybrid (Both)</TabsTrigger>
-                </TabsList>
-              </Tabs>
-            </div>
-
             <div className="grid gap-4 sm:grid-cols-2">
               {showLumpSum && (
                 <NumericField
                   id={`${uid}-inv-amount`}
-                  label={invMode === 'hybrid' ? 'Initial Lump Sum' : 'Investment Amount'}
+                  label={
+                    invMode === 'hybrid'
+                      ? 'Initial Lump Sum'
+                      : 'Investment Amount'
+                  }
                   value={scenario.investment.amount}
                   prefix={symbol}
                   useCommas
-                  disabled={matchLoan}
-                  onCommit={(amount) => updateInvestment({ amount })}
+                  disabled={isAmountSynced}
+                  onCommit={(amount) => {
+                    setSyncAmountPref(false)
+                    updateInvestment({ amount })
+                  }}
                 />
               )}
               {showSip && (
@@ -657,7 +499,7 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                   value={scenario.investment.sipAmount}
                   prefix={symbol}
                   useCommas
-                  helperText={`Total SIP: ${formatCurrency(scenario.investment.sipAmount * scenario.investment.tenureMonths)} over ${scenario.investment.tenureMonths}m`}
+                  helperText={`Total SIP: ${formatCurrency(scenario.investment.sipAmount * scenario.investment.tenureMonths)}`}
                   onCommit={(sipAmount) => updateInvestment({ sipAmount })}
                 />
               )}
@@ -666,11 +508,12 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                 label="Investment Tenure"
                 tenureMonths={scenario.investment.tenureMonths}
                 unit={invUnit}
-                disabled={matchLoanTenure}
+                disabled={isTenureSynced}
                 onUnitChange={setInvUnit}
-                onChangeMonths={(tenureMonths) =>
+                onChangeMonths={(tenureMonths) => {
+                  setSyncTenurePref(false)
                   updateInvestment({ tenureMonths })
-                }
+                }}
               />
             </div>
 
@@ -717,86 +560,276 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor={`${uid}-tax-mode`}
-                  className="text-xs font-medium tracking-wide text-muted-foreground uppercase"
-                >
-                  Tax Treatment
-                </Label>
-                <Select
-                  value={scenario.investment.taxMode}
-                  onValueChange={(value) => {
-                    const taxMode = value as TaxMode
-                    const defaultRate =
-                      taxMode === 'none'
-                        ? 0
-                        : taxMode === 'equity_auto' || taxMode === 'equity_ltcg'
-                          ? 12.5
-                          : taxMode === 'equity_stcg'
-                            ? 20
-                            : taxMode === 'fd_annual' ||
-                                taxMode === 'debt_redemption' ||
-                                taxMode === 'debt_slab'
-                              ? 30
-                              : scenario.investment.taxRate
-                    updateInvestment({ taxMode, taxRate: defaultRate })
-                  }}
-                >
-                  <SelectTrigger id={`${uid}-tax-mode`} className="h-10 w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">No Tax (0%)</SelectItem>
-                    <SelectItem value="equity_auto">
-                      Equity / MF (Auto STCG/LTCG)
-                    </SelectItem>
-                    <SelectItem value="equity_stcg">
-                      Equity STCG (20%)
-                    </SelectItem>
-                    <SelectItem value="fd_annual">
-                      FD (Annual Tax Drag)
-                    </SelectItem>
-                    <SelectItem value="debt_redemption">
-                      Debt MF (Redemption Tax)
-                    </SelectItem>
-                    <SelectItem value="custom">Custom Tax Rate</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {(scenario.investment.taxMode === 'fd_annual' ||
-                scenario.investment.taxMode === 'debt_redemption' ||
-                scenario.investment.taxMode === 'debt_slab' ||
-                scenario.investment.taxMode === 'custom') && (
-                <NumericField
-                  id={`${uid}-tax-rate`}
-                  label="Tax Slab / Rate"
-                  value={scenario.investment.taxRate}
-                  suffix="%"
-                  max={50}
-                  onCommit={(taxRate) => updateInvestment({ taxRate })}
-                />
-              )}
-
-              {(scenario.investment.taxMode === 'equity_auto' ||
-                scenario.investment.taxMode === 'equity_ltcg') && (
-                <NumericField
-                  id={`${uid}-ltcg-exemption`}
-                  label="LTCG Exemption (>12m)"
-                  value={scenario.investment.ltcgExemption}
-                  prefix={symbol}
-                  useCommas
-                  onCommit={(ltcgExemption) =>
-                    updateInvestment({ ltcgExemption })
-                  }
-                />
-              )}
+            <div className="space-y-1.5">
+              <Label
+                htmlFor={`${uid}-tax-mode`}
+                className="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+              >
+                Tax Treatment
+              </Label>
+              <Select
+                value={scenario.investment.taxMode}
+                onValueChange={(value) => {
+                  const taxMode = value as TaxMode
+                  const defaultRate =
+                    taxMode === 'none'
+                      ? 0
+                      : taxMode === 'equity_auto' || taxMode === 'equity_ltcg'
+                        ? 12.5
+                        : taxMode === 'equity_stcg'
+                          ? 20
+                          : taxMode === 'fd_annual' ||
+                              taxMode === 'debt_redemption' ||
+                              taxMode === 'debt_slab'
+                            ? 30
+                            : scenario.investment.taxRate
+                  updateInvestment({ taxMode, taxRate: defaultRate })
+                }}
+              >
+                <SelectTrigger id={`${uid}-tax-mode`} className="h-10 w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No Tax (0%)</SelectItem>
+                  <SelectItem value="equity_auto">
+                    Equity / MF (Auto STCG/LTCG)
+                  </SelectItem>
+                  <SelectItem value="equity_stcg">Equity STCG (20%)</SelectItem>
+                  <SelectItem value="fd_annual">
+                    FD (Annual Tax Drag)
+                  </SelectItem>
+                  <SelectItem value="debt_redemption">
+                    Debt MF (Redemption Tax)
+                  </SelectItem>
+                  <SelectItem value="custom">Custom Tax Rate</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </CardContent>
         </Card>
       </div>
+
+      <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
+        <Card className="bg-card/60">
+          <div className="flex items-center justify-between px-4 py-2.5">
+            <div className="flex items-center gap-2">
+              <SlidersHorizontal className="size-4 text-muted-foreground" />
+              <span className="text-sm font-medium">Advanced Options</span>
+              {activeAdvancedCount > 0 && (
+                <Badge variant="secondary" className="text-[11px]">
+                  {activeAdvancedCount} active
+                </Badge>
+              )}
+            </div>
+            <CollapsibleTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="gap-1.5"
+                />
+              }
+            >
+              {advancedOpen ? (
+                <>
+                  Hide
+                  <ChevronUp className="size-4" />
+                </>
+              ) : (
+                <>
+                  Customize
+                  <ChevronDown className="size-4" />
+                </>
+              )}
+            </CollapsibleTrigger>
+          </div>
+
+          <CollapsibleContent>
+            <CardContent className="grid gap-4 border-t pt-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <Label
+                    htmlFor={`${uid}-fee-gst`}
+                    className="cursor-pointer text-xs font-medium"
+                  >
+                    18% GST on Fees
+                  </Label>
+                  <Switch
+                    id={`${uid}-fee-gst`}
+                    size="sm"
+                    checked={scenario.loan.feeGstEnabled}
+                    onCheckedChange={(feeGstEnabled) =>
+                      updateLoan({ feeGstEnabled })
+                    }
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <Label
+                    htmlFor={`${uid}-foreclose-toggle`}
+                    className="cursor-pointer text-xs font-medium"
+                  >
+                    Early Foreclosure
+                  </Label>
+                  <Switch
+                    id={`${uid}-foreclose-toggle`}
+                    size="sm"
+                    disabled={scenario.loan.tenureMonths <= 1}
+                    checked={foreclosureActive}
+                    onCheckedChange={(checked) =>
+                      updateLoan({
+                        foreclosureMonth: checked
+                          ? Math.max(
+                              1,
+                              Math.min(24, scenario.loan.tenureMonths - 1),
+                            )
+                          : null,
+                      })
+                    }
+                  />
+                </div>
+                {foreclosureActive && (
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <NumericField
+                      id={`${uid}-foreclose-month`}
+                      label="Month"
+                      value={scenario.loan.foreclosureMonth ?? 1}
+                      min={1}
+                      max={Math.max(1, scenario.loan.tenureMonths - 1)}
+                      integerOnly
+                      onCommit={(foreclosureMonth) =>
+                        updateLoan({ foreclosureMonth })
+                      }
+                    />
+                    <NumericField
+                      id={`${uid}-foreclose-penalty`}
+                      label="Penalty"
+                      value={scenario.loan.foreclosurePenaltyPercent}
+                      suffix="%"
+                      max={10}
+                      onCommit={(foreclosurePenaltyPercent) =>
+                        updateLoan({ foreclosurePenaltyPercent })
+                      }
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <Label
+                    htmlFor={`${uid}-liquidity-toggle`}
+                    className="cursor-pointer text-xs font-medium"
+                  >
+                    Safety Buffer Check
+                  </Label>
+                  <Switch
+                    id={`${uid}-liquidity-toggle`}
+                    size="sm"
+                    checked={liquidityActive}
+                    onCheckedChange={(checked) =>
+                      updateLoan({
+                        initialCapital: checked
+                          ? Math.round(scenario.loan.amount * 1.2)
+                          : null,
+                        liquidityBuffer: checked
+                          ? Math.round(scenario.loan.amount * 0.3)
+                          : 0,
+                      })
+                    }
+                  />
+                </div>
+                {liquidityActive ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <NumericField
+                      id={`${uid}-initial-capital`}
+                      label="Total Cash"
+                      value={
+                        scenario.loan.initialCapital ?? scenario.loan.amount
+                      }
+                      prefix={symbol}
+                      useCommas
+                      onCommit={(initialCapital) =>
+                        updateLoan({ initialCapital })
+                      }
+                    />
+                    <NumericField
+                      id={`${uid}-liquidity-buffer`}
+                      label="Min. Reserve"
+                      value={scenario.loan.liquidityBuffer}
+                      prefix={symbol}
+                      useCommas
+                      onCommit={(liquidityBuffer) =>
+                        updateLoan({ liquidityBuffer })
+                      }
+                    />
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Warn if paying cash upfront drops your savings below a
+                    minimum safety reserve.
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                    Investment Plan
+                  </Label>
+                  <Tabs
+                    value={invMode}
+                    onValueChange={(value) => {
+                      const nextMode = value as InvestmentMode
+                      const nextSip =
+                        nextMode !== 'lumpsum' &&
+                        scenario.investment.sipAmount === 0
+                          ? 10_000
+                          : scenario.investment.sipAmount
+                      updateInvestment({ mode: nextMode, sipAmount: nextSip })
+                    }}
+                  >
+                    <TabsList className="grid w-full grid-cols-3">
+                      <TabsTrigger value="lumpsum">Lump Sum</TabsTrigger>
+                      <TabsTrigger value="sip">SIP</TabsTrigger>
+                      <TabsTrigger value="hybrid">Hybrid</TabsTrigger>
+                    </TabsList>
+                  </Tabs>
+                </div>
+
+                {(scenario.investment.taxMode === 'fd_annual' ||
+                  scenario.investment.taxMode === 'debt_redemption' ||
+                  scenario.investment.taxMode === 'debt_slab' ||
+                  scenario.investment.taxMode === 'custom') && (
+                  <NumericField
+                    id={`${uid}-tax-rate`}
+                    label="Tax Slab / Rate"
+                    value={scenario.investment.taxRate}
+                    suffix="%"
+                    max={50}
+                    onCommit={(taxRate) => updateInvestment({ taxRate })}
+                  />
+                )}
+
+                {(scenario.investment.taxMode === 'equity_auto' ||
+                  scenario.investment.taxMode === 'equity_ltcg') && (
+                  <NumericField
+                    id={`${uid}-ltcg-exemption`}
+                    label="LTCG Exemption (>12m)"
+                    value={scenario.investment.ltcgExemption}
+                    prefix={symbol}
+                    useCommas
+                    onCommit={(ltcgExemption) =>
+                      updateInvestment({ ltcgExemption })
+                    }
+                  />
+                )}
+              </div>
+            </CardContent>
+          </CollapsibleContent>
+        </Card>
+      </Collapsible>
     </section>
   )
 }

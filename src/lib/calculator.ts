@@ -567,7 +567,12 @@ function buildPathATimeline(
 function getPathAInitialCorpus(
   loan: LoanResult,
   investmentAmount: number,
+  mode: InvestmentMode = 'lumpsum',
 ): number {
+  // In pure SIP mode there is no retained lump sum; Path A still keeps the avoided upfront fee.
+  if (mode === 'sip') {
+    return loan.effectiveFee
+  }
   // Under W0 parity: Path A keeps the avoided upfront fee (plus any extra capital above loanPrincipal)
   return Math.max(0, loan.effectiveFee + (investmentAmount - loan.loanPrincipal))
 }
@@ -648,7 +653,11 @@ export function compareOptions(
   const ltcgExemption = investmentInput.ltcgExemption ?? 0
   const { lumpSum, monthlySip } = resolveInvestmentAmounts(investmentInput)
   const horizonMonths = Math.max(loanInput.tenureMonths, investmentInput.tenureMonths)
-  const initialCorpusA = getPathAInitialCorpus(loan, lumpSum)
+  const initialCorpusA = getPathAInitialCorpus(
+    loan,
+    lumpSum,
+    investmentInput.mode ?? 'lumpsum',
+  )
 
   const pathAStates = buildPathATimeline(
     loan,
