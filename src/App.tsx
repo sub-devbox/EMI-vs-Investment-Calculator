@@ -95,11 +95,31 @@ export function App() {
               <h2 className="text-sm font-semibold">Investment Parameters</h2>
               <dl className="mt-1.5 space-y-1 text-xs">
                 <div className="flex justify-between">
-                  <dt className="text-muted-foreground">Investment Amount</dt>
-                  <dd className="font-medium tabular-nums">
-                    {formatCurrency(scenario.investment.amount)}
+                  <dt className="text-muted-foreground">Investment Plan</dt>
+                  <dd className="font-medium">
+                    {scenario.investment.mode === 'sip'
+                      ? 'Monthly SIP'
+                      : scenario.investment.mode === 'hybrid'
+                        ? 'Hybrid (Lump Sum + SIP)'
+                        : 'Lump Sum'}
                   </dd>
                 </div>
+                {scenario.investment.mode !== 'sip' && (
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">Lump-Sum Amount</dt>
+                    <dd className="font-medium tabular-nums">
+                      {formatCurrency(scenario.investment.amount)}
+                    </dd>
+                  </div>
+                )}
+                {scenario.investment.mode !== 'lumpsum' && (
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">Monthly SIP</dt>
+                    <dd className="font-medium tabular-nums">
+                      {formatCurrency(scenario.investment.sipAmount)}/mo
+                    </dd>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Tenure</dt>
                   <dd className="font-medium tabular-nums">

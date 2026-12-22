@@ -158,6 +158,13 @@ export async function exportPdfReport(
       ? `Month ${loanInput.foreclosureMonth} (${loanInput.foreclosurePenaltyPercent}% penalty)`
       : 'Full tenure'
 
+  const invSummaryLabel =
+    invInput.mode === 'sip'
+      ? `SIP ${formatPdfCurrency(invInput.sipAmount)}/mo @ ${invInput.returnRate}% (${invInput.tenureMonths}m)`
+      : invInput.mode === 'hybrid'
+        ? `${formatPdfCurrency(invInput.amount)} + ${formatPdfCurrency(invInput.sipAmount)}/mo @ ${invInput.returnRate}% (${invInput.tenureMonths}m)`
+        : `${formatPdfCurrency(invInput.amount)} @ ${invInput.returnRate}% (${invInput.tenureMonths}m)`
+
   // Parameters & Key Metrics side-by-side summary table (182mm total width)
   autoTable(doc, {
     startY: y,
@@ -185,13 +192,13 @@ export async function exportPdfReport(
       [
         'Processing Fee',
         feeLabel,
-        'Post-Tax Lump-Sum Corpus',
+        'Post-Tax Inv. Corpus',
         formatPdfCurrency(investment.postTaxFutureValue),
       ],
       [
         'Investment & Return',
-        `${formatPdfCurrency(invInput.amount)} @ ${invInput.returnRate}% (${invInput.tenureMonths}m)`,
-        'Post-Tax Lump-Sum Gain',
+        invSummaryLabel,
+        'Post-Tax Inv. Gain',
         `+${formatPdfCurrency(investment.postTaxGain)}`,
       ],
       [

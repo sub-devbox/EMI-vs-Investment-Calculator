@@ -49,7 +49,7 @@ interface ComparisonChartsProps {
 
 const timelineChartConfig = {
   investmentCorpus: {
-    label: 'Post-Tax Lump Sum',
+    label: 'Post-Tax Investment',
     color: 'var(--chart-1)',
   },
   cumulativeLoanOutflow: {

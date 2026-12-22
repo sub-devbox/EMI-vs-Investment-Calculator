@@ -331,4 +331,61 @@ describe('compareOptions', () => {
     expect(month60.remainingLoanBalance).toBeCloseTo(0, 4)
     expect(month60.investmentCorpus).toBeCloseTo(result.investment.futureValue, 2)
   })
+
+  it('calculates pure monthly SIP future value and post-tax gain', () => {
+    // 10,000/mo for 12 months at 12% p.a. (1% monthly), end-of-month:
+    // FV = 10000 * ((1.01^12 - 1) / 0.01) = 126,825.03
+    const res = calculateInvestment({
+      mode: 'sip',
+      amount: 999_999, // ignored in sip mode
+      sipAmount: 10_000,
+      tenureMonths: 12,
+      returnRate: 12,
+      taxMode: 'equity_stcg',
+      taxRate: 20,
+    })
+
+    expect(res.totalInvested).toBe(120_000)
+    expect(res.futureValue).toBeCloseTo(126_825.03, 2)
+    expect(res.totalGain).toBeCloseTo(6_825.03, 2)
+    expect(res.taxAmount).toBeCloseTo(6_825.03 * 0.2, 2)
+    expect(res.postTaxFutureValue).toBeCloseTo(120_000 + 6_825.03 * 0.8, 2)
+  })
+
+  it('calculates hybrid (lump sum + monthly SIP) with annual tax drag', () => {
+    const res = calculateInvestment({
+      mode: 'hybrid',
+      amount: 100_000,
+      sipAmount: 5_000,
+      tenureMonths: 24,
+      returnRate: 10,
+      taxMode: 'fd_annual',
+      taxRate: 30,
+    })
+
+    expect(res.totalInvested).toBe(100_000 + 5_000 * 24)
+    expect(res.futureValue).toBeGreaterThan(res.totalInvested)
+    expect(res.postTaxFutureValue).toBeLessThan(res.futureValue)
+    expect(res.postTaxFutureValue).toBeGreaterThan(res.totalInvested)
+  })
+
+  it('maintains cash-flow parity and computes break-even in hybrid mode', () => {
+    const result = compareOptions(
+      { amount: 1_000_000, tenureMonths: 60, interestRate: 9, processingFee: 5_000 },
+      {
+        mode: 'hybrid',
+        amount: 1_000_000,
+        sipAmount: 10_000,
+        tenureMonths: 60,
+        returnRate: 12,
+        taxMode: 'equity_auto',
+        taxRate: 12.5,
+        ltcgExemption: 125_000,
+      },
+    )
+
+    expect(result.investment.totalInvested).toBe(1_600_000)
+    expect(result.breakEvenReturnRate).not.toBeNull()
+    expect(result.sipAlternativeValue).toBeGreaterThan(1_600_000)
+  })
 })

@@ -1,4 +1,9 @@
-import type { InvestmentInput, LoanInput, TaxMode } from '@/lib/calculator'
+import type {
+  InvestmentInput,
+  InvestmentMode,
+  LoanInput,
+  TaxMode,
+} from '@/lib/calculator'
 
 export const SCENARIO_SCHEMA_VERSION = 2 as const
 
@@ -14,6 +19,12 @@ export const SUPPORTED_TAX_MODES: readonly TaxMode[] = [
   'debt_redemption',
   'debt_slab',
   'custom',
+] as const
+
+export const SUPPORTED_INVESTMENT_MODES: readonly InvestmentMode[] = [
+  'lumpsum',
+  'sip',
+  'hybrid',
 ] as const
 
 export interface ScenarioData {
@@ -39,7 +50,9 @@ export const DEFAULT_SCENARIO: ScenarioData = {
     liquidityBuffer: 0,
   },
   investment: {
+    mode: 'lumpsum',
     amount: 1_000_000,
+    sipAmount: 0,
     tenureMonths: 60,
     returnRate: 12.0,
     taxMode: 'equity_auto',
@@ -246,6 +259,30 @@ export function parseScenarioJson(rawText: string): ParseScenarioResult {
   )
   if (!invAmount.ok) return invAmount
 
+  let invMode: InvestmentMode = 'lumpsum'
+  if (parsed.investment.mode !== undefined) {
+    if (
+      typeof parsed.investment.mode !== 'string' ||
+      !(SUPPORTED_INVESTMENT_MODES as readonly string[]).includes(
+        parsed.investment.mode,
+      )
+    ) {
+      return {
+        ok: false,
+        error: `Unsupported investment.mode "${String(parsed.investment.mode)}".`,
+      }
+    }
+    invMode = parsed.investment.mode as InvestmentMode
+  }
+
+  const sipAmount = readOptionalNonNegativeNumber(
+    parsed.investment,
+    'sipAmount',
+    'investment.sipAmount',
+    0,
+  )
+  if (!sipAmount.ok) return sipAmount
+
   const invTenure = readPositiveInt(
     parsed.investment,
     'tenureMonths',
@@ -310,7 +347,9 @@ export function parseScenarioJson(rawText: string): ParseScenarioResult {
         liquidityBuffer: liquidityBuffer.value,
       },
       investment: {
+        mode: invMode,
         amount: invAmount.value,
+        sipAmount: sipAmount.value,
         tenureMonths: invTenure.value,
         returnRate: invRate.value,
         taxMode,

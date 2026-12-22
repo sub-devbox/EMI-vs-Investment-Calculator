@@ -190,7 +190,8 @@ export function ResultsSummary({ result }: ResultsSummaryProps) {
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground tabular-nums">
-            Post-tax gain: +{formatCurrency(investment.postTaxGain)}
+            Invested: {formatCurrency(investment.totalInvested)} · Gain: +
+            {formatCurrency(investment.postTaxGain)}
             {investment.taxAmount > 0 &&
               ` (Tax: ${formatCurrency(investment.taxAmount)})`}
           </CardContent>

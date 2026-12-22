@@ -96,4 +96,35 @@ describe('scenarioJson', () => {
     const result = parseScenarioJson(bad)
     expect(result.ok).toBe(false)
   })
+
+  it('round-trips sip and hybrid investment modes', () => {
+    const hybridScenario = {
+      ...DEFAULT_SCENARIO,
+      investment: {
+        ...DEFAULT_SCENARIO.investment,
+        mode: 'hybrid' as const,
+        sipAmount: 15_000,
+      },
+    }
+    const result = parseScenarioJson(serializeScenarioJson(hybridScenario))
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.data.investment.mode).toBe('hybrid')
+      expect(result.data.investment.sipAmount).toBe(15_000)
+    }
+  })
+
+  it('rejects unsupported investment.mode or negative sipAmount', () => {
+    const badMode = JSON.stringify({
+      ...DEFAULT_SCENARIO,
+      investment: { ...DEFAULT_SCENARIO.investment, mode: 'crypto' },
+    })
+    expect(parseScenarioJson(badMode).ok).toBe(false)
+
+    const badSip = JSON.stringify({
+      ...DEFAULT_SCENARIO,
+      investment: { ...DEFAULT_SCENARIO.investment, sipAmount: -500 },
+    })
+    expect(parseScenarioJson(badSip).ok).toBe(false)
+  })
 })

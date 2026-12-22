@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { type TaxMode } from '@/lib/calculator'
+import { type InvestmentMode, type TaxMode } from '@/lib/calculator'
 import {
   formatCurrency,
   formatRawNumberWithCommas,
@@ -328,6 +328,15 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
     scenario.loan.processingFee * (scenario.loan.feeGstEnabled ? 1.18 : 1)
   const foreclosureActive = scenario.loan.foreclosureMonth !== null
   const liquidityActive = scenario.loan.initialCapital !== null
+  const invMode = scenario.investment.mode
+  const showLumpSum = invMode === 'lumpsum' || invMode === 'hybrid'
+  const showSip = invMode === 'sip' || invMode === 'hybrid'
+  const invDescription =
+    invMode === 'sip'
+      ? 'Monthly SIP contributions compounded monthly, post-tax.'
+      : invMode === 'hybrid'
+        ? 'Initial lump-sum plus monthly SIP compounded monthly, post-tax.'
+        : 'Lump-sum parked cash compounded monthly, post-tax.'
 
   return (
     <section aria-label="Calculator parameters" className="space-y-4">
@@ -561,7 +570,7 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                 <div>
                   <CardTitle className="text-base">Investment Details</CardTitle>
                   <CardDescription className="text-xs">
-                    Lump-sum parked cash compounded monthly, post-tax.
+                    {invDescription}
                   </CardDescription>
                 </div>
               </div>
@@ -571,20 +580,22 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                   <Link2 className="size-3" />
                   Sync
                 </span>
-                <div className="flex items-center gap-1.5">
-                  <Switch
-                    id={`${uid}-match-loan`}
-                    size="sm"
-                    checked={matchLoan}
-                    onCheckedChange={handleMatchLoanChange}
-                  />
-                  <Label
-                    htmlFor={`${uid}-match-loan`}
-                    className="cursor-pointer text-xs font-medium"
-                  >
-                    Amount
-                  </Label>
-                </div>
+                {showLumpSum && (
+                  <div className="flex items-center gap-1.5">
+                    <Switch
+                      id={`${uid}-match-loan`}
+                      size="sm"
+                      checked={matchLoan}
+                      onCheckedChange={handleMatchLoanChange}
+                    />
+                    <Label
+                      htmlFor={`${uid}-match-loan`}
+                      className="cursor-pointer text-xs font-medium"
+                    >
+                      Amount
+                    </Label>
+                  </div>
+                )}
                 <div className="flex items-center gap-1.5">
                   <Switch
                     id={`${uid}-match-loan-tenure`}
@@ -604,16 +615,52 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
           </CardHeader>
 
           <CardContent className="space-y-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                Investment Plan
+              </Label>
+              <Tabs
+                value={invMode}
+                onValueChange={(value) => {
+                  const nextMode = value as InvestmentMode
+                  const nextSip =
+                    nextMode !== 'lumpsum' && scenario.investment.sipAmount === 0
+                      ? 10_000
+                      : scenario.investment.sipAmount
+                  updateInvestment({ mode: nextMode, sipAmount: nextSip })
+                }}
+              >
+                <TabsList className="grid w-full grid-cols-3">
+                  <TabsTrigger value="lumpsum">Lump Sum</TabsTrigger>
+                  <TabsTrigger value="sip">Monthly SIP</TabsTrigger>
+                  <TabsTrigger value="hybrid">Hybrid (Both)</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-2">
-              <NumericField
-                id={`${uid}-inv-amount`}
-                label="Investment Amount"
-                value={scenario.investment.amount}
-                prefix={symbol}
-                useCommas
-                disabled={matchLoan}
-                onCommit={(amount) => updateInvestment({ amount })}
-              />
+              {showLumpSum && (
+                <NumericField
+                  id={`${uid}-inv-amount`}
+                  label={invMode === 'hybrid' ? 'Initial Lump Sum' : 'Investment Amount'}
+                  value={scenario.investment.amount}
+                  prefix={symbol}
+                  useCommas
+                  disabled={matchLoan}
+                  onCommit={(amount) => updateInvestment({ amount })}
+                />
+              )}
+              {showSip && (
+                <NumericField
+                  id={`${uid}-inv-sip`}
+                  label="Monthly SIP Amount"
+                  value={scenario.investment.sipAmount}
+                  prefix={symbol}
+                  useCommas
+                  helperText={`Total SIP: ${formatCurrency(scenario.investment.sipAmount * scenario.investment.tenureMonths)} over ${scenario.investment.tenureMonths}m`}
+                  onCommit={(sipAmount) => updateInvestment({ sipAmount })}
+                />
+              )}
               <TenureField
                 id={`${uid}-inv-tenure`}
                 label="Investment Tenure"

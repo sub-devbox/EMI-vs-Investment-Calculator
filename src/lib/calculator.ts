@@ -21,8 +21,12 @@ export interface LoanInput {
   liquidityBuffer?: number
 }
 
+export type InvestmentMode = 'lumpsum' | 'sip' | 'hybrid'
+
 export interface InvestmentInput {
+  mode?: InvestmentMode
   amount: number
+  sipAmount?: number
   tenureMonths: number
   returnRate: number
   taxMode?: TaxMode
@@ -66,6 +70,7 @@ export interface LoanResult {
 
 export interface InvestmentMonthlyPoint {
   month: number
+  contributed: number
   corpus: number
   gain: number
   postTaxCorpus: number
@@ -74,6 +79,7 @@ export interface InvestmentMonthlyPoint {
 
 export interface InvestmentYearlyPoint {
   year: number
+  contributed: number
   corpus: number
   gain: number
   postTaxCorpus: number
@@ -81,6 +87,7 @@ export interface InvestmentYearlyPoint {
 }
 
 export interface InvestmentResult {
+  totalInvested: number
   futureValue: number
   totalGain: number
   taxAmount: number
@@ -363,23 +370,34 @@ export function calculateLoan(input: LoanInput): LoanResult {
   }
 }
 
+function resolveInvestmentAmounts(input: InvestmentInput): {
+  lumpSum: number
+  monthlySip: number
+} {
+  const mode = input.mode ?? 'lumpsum'
+  const lumpSum = mode === 'sip' ? 0 : input.amount
+  const monthlySip = mode === 'lumpsum' ? 0 : (input.sipAmount ?? 0)
+  return { lumpSum, monthlySip }
+}
+
 /**
- * Calculates lump-sum investment future value with monthly compounding,
+ * Calculates lump-sum, SIP, or hybrid investment future value with monthly compounding,
  * supporting both annual-tax compounding (FDs) and redemption-tax (Equity/Debt MFs).
  */
 export function calculateInvestment(input: InvestmentInput): InvestmentResult {
   validateNonNegative(input.amount, 'Investment amount')
+  validateNonNegative(input.sipAmount ?? 0, 'Monthly SIP amount')
   validatePositiveInt(input.tenureMonths, 'Investment tenure (months)')
   validateNonNegative(input.returnRate, 'Investment return rate')
 
   const {
-    amount: principal,
     tenureMonths,
     returnRate,
     taxMode = 'none',
     taxRate = 0,
     ltcgExemption = 0,
   } = input
+  const { lumpSum, monthlySip } = resolveInvestmentAmounts(input)
   const monthlyRate = returnRate / (12 * 100)
   const annualTax = isAnnualTaxMode(taxMode)
   const effectiveRatePct = getEffectiveTaxRate(taxMode, taxRate, tenureMonths)
@@ -389,33 +407,38 @@ export function calculateInvestment(input: InvestmentInput): InvestmentResult {
   const monthlyBreakdown: InvestmentMonthlyPoint[] = []
   const yearlyBreakdown: InvestmentYearlyPoint[] = []
 
+  let contributed = lumpSum
+  let corpus = lumpSum
+  let annualTaxCorpus = lumpSum
+
   for (let month = 1; month <= tenureMonths; month++) {
-    const corpus =
-      principal === 0
-        ? 0
-        : monthlyRate === 0
-          ? principal
-          : principal * Math.pow(1 + monthlyRate, month)
-    const gain = corpus - principal
+    if (monthlyRate > 0) {
+      corpus *= 1 + monthlyRate
+    }
+    if (annualTax && postTaxMonthlyRate > 0) {
+      annualTaxCorpus *= 1 + postTaxMonthlyRate
+    }
+
+    contributed += monthlySip
+    corpus += monthlySip
+    annualTaxCorpus += monthlySip
+
+    const gain = corpus - contributed
 
     let postTaxCorpus: number
     let postTaxGain: number
     if (annualTax) {
-      postTaxCorpus =
-        principal === 0
-          ? 0
-          : postTaxMonthlyRate === 0
-            ? principal
-            : principal * Math.pow(1 + postTaxMonthlyRate, month)
-      postTaxGain = postTaxCorpus - principal
+      postTaxCorpus = annualTaxCorpus
+      postTaxGain = postTaxCorpus - contributed
     } else {
       const tax = computeTaxOnGain(gain, taxMode, taxRate, ltcgExemption, month)
       postTaxGain = gain - tax
-      postTaxCorpus = principal + postTaxGain
+      postTaxCorpus = contributed + postTaxGain
     }
 
     monthlyBreakdown.push({
       month,
+      contributed,
       corpus,
       gain,
       postTaxCorpus,
@@ -425,6 +448,7 @@ export function calculateInvestment(input: InvestmentInput): InvestmentResult {
     if (month % 12 === 0 || month === tenureMonths) {
       yearlyBreakdown.push({
         year: Math.ceil(month / 12),
+        contributed,
         corpus,
         gain,
         postTaxCorpus,
@@ -434,6 +458,7 @@ export function calculateInvestment(input: InvestmentInput): InvestmentResult {
   }
 
   const last = monthlyBreakdown[monthlyBreakdown.length - 1]
+  const totalInvested = last.contributed
   const futureValue = last.corpus
   const totalGain = last.gain
   const postTaxGain = last.postTaxGain
@@ -441,6 +466,7 @@ export function calculateInvestment(input: InvestmentInput): InvestmentResult {
   const taxAmount = Math.max(0, totalGain - postTaxGain)
 
   return {
+    totalInvested,
     futureValue,
     totalGain,
     taxAmount,
@@ -469,6 +495,8 @@ function buildPathATimeline(
   taxMode: TaxMode,
   taxRate: number,
   ltcgExemption: number,
+  monthlySip = 0,
+  investmentTenureMonths = 0,
 ): SipState[] {
   const monthlyRate = annualReturnRate / (12 * 100)
   const annualTax = isAnnualTaxMode(taxMode)
@@ -509,7 +537,10 @@ function buildPathATimeline(
       )
     }
 
-    const savedThisMonth = cashOutflowThisMonth + extraPrincipalPayoff
+    const sipMatchThisMonth =
+      month <= investmentTenureMonths ? monthlySip : 0
+    const savedThisMonth =
+      cashOutflowThisMonth + extraPrincipalPayoff + sipMatchThisMonth
     contributed += savedThisMonth
     preTaxCorpus += savedThisMonth
     annualTaxCorpus += savedThisMonth
@@ -558,7 +589,8 @@ function calculateBreakEvenReturnRate(
   initialCorpusA: number,
   horizonMonths: number,
 ): number | null {
-  if (investmentInput.amount <= 0 || investmentInput.tenureMonths <= 0) {
+  const { lumpSum, monthlySip } = resolveInvestmentAmounts(investmentInput)
+  if ((lumpSum <= 0 && monthlySip <= 0) || investmentInput.tenureMonths <= 0) {
     return null
   }
 
@@ -576,6 +608,8 @@ function calculateBreakEvenReturnRate(
       taxMode,
       taxRate,
       ltcgExemption,
+      monthlySip,
+      investmentInput.tenureMonths,
     )
     return computeNetAdvantage(inv, pathA)
   }
@@ -612,8 +646,9 @@ export function compareOptions(
   const taxMode = investmentInput.taxMode ?? 'none'
   const taxRate = investmentInput.taxRate ?? 0
   const ltcgExemption = investmentInput.ltcgExemption ?? 0
+  const { lumpSum, monthlySip } = resolveInvestmentAmounts(investmentInput)
   const horizonMonths = Math.max(loanInput.tenureMonths, investmentInput.tenureMonths)
-  const initialCorpusA = getPathAInitialCorpus(loan, investmentInput.amount)
+  const initialCorpusA = getPathAInitialCorpus(loan, lumpSum)
 
   const pathAStates = buildPathATimeline(
     loan,
@@ -623,6 +658,8 @@ export function compareOptions(
     taxMode,
     taxRate,
     ltcgExemption,
+    monthlySip,
+    investmentInput.tenureMonths,
   )
 
   const netProfit = computeNetAdvantage(investment, pathAStates)
