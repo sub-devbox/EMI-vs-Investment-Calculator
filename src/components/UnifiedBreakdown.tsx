@@ -1,0 +1,483 @@
+import { useState } from 'react'
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from '@/components/ui/chart'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import type { ComparisonSummary } from '@/lib/comparisonCalculator'
+import { formatCompactCurrency, formatCurrency } from '@/lib/format'
+import type { PortfolioSummary } from '@/lib/investmentCalculator'
+import type { LoanSummary } from '@/lib/loanCalculator'
+
+interface UnifiedBreakdownProps {
+  comparison: ComparisonSummary
+  loanSummary: LoanSummary
+  portfolio: PortfolioSummary
+}
+
+type ViewMode = 'comparison' | 'portfolio' | 'loan'
+
+const comparisonConfig = {
+  loanInvestValue: { label: 'Loan + Invest', color: 'var(--chart-1)' },
+  cashSavedEmiValue: { label: 'Cash + Saved EMI', color: 'var(--chart-3)' },
+  cumulativeLoanOutflow: { label: 'Loan Outflow', color: 'var(--chart-2)' },
+} satisfies ChartConfig
+
+const portfolioConfig = {
+  fd: { label: 'FD', color: 'var(--chart-4)' },
+  bond: { label: 'Bond', color: 'var(--chart-3)' },
+  sip: { label: 'SIP', color: 'var(--chart-2)' },
+  lumpsum_mf: { label: 'Lump Sum MF', color: 'var(--chart-1)' },
+} satisfies ChartConfig
+
+const loanConfig = {
+  principalPaid: { label: 'Principal', color: 'var(--chart-1)' },
+  interestPaid: { label: 'Interest', color: 'var(--chart-2)' },
+} satisfies ChartConfig
+
+export function UnifiedBreakdown({
+  comparison,
+  loanSummary,
+  portfolio,
+}: UnifiedBreakdownProps) {
+  const [view, setView] = useState<ViewMode>('comparison')
+  const [granularity, setGranularity] = useState<'yearly' | 'monthly'>('yearly')
+
+  const comparisonChartData = comparison.yearlyTimeline.map((row) => ({
+    yearLabel: `Y${row.year}`,
+    loanInvestValue: Math.round(row.loanInvestValue),
+    cashSavedEmiValue: Math.round(row.cashSavedEmiValue),
+    cumulativeLoanOutflow: Math.round(row.cumulativeLoanOutflow),
+  }))
+
+  const portfolioChartData = portfolio.yearlyBreakdown.map((row) => ({
+    yearLabel: `Y${row.year}`,
+    fd: Math.round(row.byType.fd),
+    bond: Math.round(row.byType.bond),
+    sip: Math.round(row.byType.sip),
+    lumpsum_mf: Math.round(row.byType.lumpsum_mf),
+  }))
+
+  const loanChartData = loanSummary.yearlyBreakdown.map((row) => ({
+    yearLabel: `Y${row.year}`,
+    principalPaid: Math.round(row.principalPaid),
+    interestPaid: Math.round(row.interestPaid),
+  }))
+
+  return (
+    <div className="space-y-3 sm:space-y-4">
+      <Card className="py-3 shadow-xs sm:py-4">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-3 pb-2 sm:px-4">
+          <CardTitle className="text-sm font-semibold">
+            {view === 'comparison'
+              ? 'Loan + Invest vs. Cash + Saved EMI'
+              : view === 'portfolio'
+                ? 'Post-Tax Portfolio by Plan'
+                : 'Yearly Principal vs. Interest'}
+          </CardTitle>
+          <Tabs value={view} onValueChange={(v) => setView(v as ViewMode)}>
+            <TabsList className="h-7 p-0.5">
+              <TabsTrigger value="comparison" className="h-6 px-2 text-xs">
+                Compare
+              </TabsTrigger>
+              <TabsTrigger value="portfolio" className="h-6 px-2 text-xs">
+                Portfolio
+              </TabsTrigger>
+              <TabsTrigger value="loan" className="h-6 px-2 text-xs">
+                Loan
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </CardHeader>
+
+        <CardContent className="px-2 sm:px-4">
+          {view === 'comparison' && (
+            <ChartContainer
+              config={comparisonConfig}
+              className="h-52 w-full sm:h-60"
+            >
+              <AreaChart
+                data={comparisonChartData}
+                margin={{ top: 6, right: 6, left: 0, bottom: 0 }}
+              >
+                <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                <XAxis
+                  dataKey="yearLabel"
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={6}
+                  tick={{ fontSize: 11 }}
+                />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  width={50}
+                  tick={{ fontSize: 11 }}
+                  tickFormatter={(v: number) => formatCompactCurrency(v)}
+                />
+                <ChartTooltip
+                  content={
+                    <ChartTooltipContent
+                      formatter={(value) => formatCurrency(Number(value))}
+                    />
+                  }
+                />
+                <ChartLegend content={<ChartLegendContent />} />
+                <Area
+                  type="monotone"
+                  dataKey="loanInvestValue"
+                  stroke="var(--color-loanInvestValue)"
+                  fill="var(--color-loanInvestValue)"
+                  fillOpacity={0.16}
+                  strokeWidth={2}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="cashSavedEmiValue"
+                  stroke="var(--color-cashSavedEmiValue)"
+                  fill="var(--color-cashSavedEmiValue)"
+                  fillOpacity={0.08}
+                  strokeWidth={2}
+                  strokeDasharray="4 4"
+                />
+                <Area
+                  type="monotone"
+                  dataKey="cumulativeLoanOutflow"
+                  stroke="var(--color-cumulativeLoanOutflow)"
+                  fill="var(--color-cumulativeLoanOutflow)"
+                  fillOpacity={0.1}
+                  strokeWidth={1.75}
+                />
+              </AreaChart>
+            </ChartContainer>
+          )}
+
+          {view === 'portfolio' && (
+            <ChartContainer
+              config={portfolioConfig}
+              className="h-52 w-full sm:h-60"
+            >
+              <BarChart
+                data={portfolioChartData}
+                margin={{ top: 6, right: 6, left: 0, bottom: 0 }}
+              >
+                <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                <XAxis
+                  dataKey="yearLabel"
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={6}
+                  tick={{ fontSize: 11 }}
+                />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  width={50}
+                  tick={{ fontSize: 11 }}
+                  tickFormatter={(v: number) => formatCompactCurrency(v)}
+                />
+                <ChartTooltip
+                  content={
+                    <ChartTooltipContent
+                      formatter={(value) => formatCurrency(Number(value))}
+                    />
+                  }
+                />
+                <ChartLegend content={<ChartLegendContent />} />
+                <Bar dataKey="fd" stackId="inv" fill="var(--color-fd)" />
+                <Bar dataKey="bond" stackId="inv" fill="var(--color-bond)" />
+                <Bar dataKey="sip" stackId="inv" fill="var(--color-sip)" />
+                <Bar
+                  dataKey="lumpsum_mf"
+                  stackId="inv"
+                  fill="var(--color-lumpsum_mf)"
+                  radius={[3, 3, 0, 0]}
+                />
+              </BarChart>
+            </ChartContainer>
+          )}
+
+          {view === 'loan' && (
+            <ChartContainer
+              config={loanConfig}
+              className="h-52 w-full sm:h-60"
+            >
+              <BarChart
+                data={loanChartData}
+                margin={{ top: 6, right: 6, left: 0, bottom: 0 }}
+              >
+                <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                <XAxis
+                  dataKey="yearLabel"
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={6}
+                  tick={{ fontSize: 11 }}
+                />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  width={50}
+                  tick={{ fontSize: 11 }}
+                  tickFormatter={(v: number) => formatCompactCurrency(v)}
+                />
+                <ChartTooltip
+                  content={
+                    <ChartTooltipContent
+                      formatter={(value) => formatCurrency(Number(value))}
+                    />
+                  }
+                />
+                <ChartLegend content={<ChartLegendContent />} />
+                <Bar
+                  dataKey="principalPaid"
+                  stackId="emi"
+                  fill="var(--color-principalPaid)"
+                  radius={[0, 0, 3, 3]}
+                />
+                <Bar
+                  dataKey="interestPaid"
+                  stackId="emi"
+                  fill="var(--color-interestPaid)"
+                  radius={[3, 3, 0, 0]}
+                />
+              </BarChart>
+            </ChartContainer>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="py-3 shadow-xs sm:py-4">
+        <CardHeader className="flex flex-row items-center justify-between gap-2 px-3 pb-2.5 sm:px-4">
+          <CardTitle className="text-sm font-semibold">
+            {view === 'comparison'
+              ? 'Comparison Schedule'
+              : view === 'portfolio'
+                ? 'Post-Tax Portfolio Schedule'
+                : 'Loan Amortization Schedule'}
+          </CardTitle>
+          <Tabs
+            value={granularity}
+            onValueChange={(v) => setGranularity(v as 'yearly' | 'monthly')}
+          >
+            <TabsList className="h-7 p-0.5">
+              <TabsTrigger value="yearly" className="h-6 px-2 text-xs">
+                Yearly
+              </TabsTrigger>
+              <TabsTrigger value="monthly" className="h-6 px-2 text-xs">
+                Monthly
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </CardHeader>
+
+        <CardContent className="px-3 sm:px-4">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Financial breakdown schedule"
+            className="max-h-72 overflow-auto rounded-md border"
+          >
+            {view === 'comparison' && (
+              <Table className="text-xs">
+                <TableHeader className="sticky top-0 bg-card">
+                  <TableRow>
+                    <TableHead className="h-8 px-2">
+                      {granularity === 'yearly' ? 'Yr' : 'Mo'}
+                    </TableHead>
+                    <TableHead className="h-8 px-2 text-right">
+                      Loan + Inv
+                    </TableHead>
+                    <TableHead className="h-8 px-2 text-right">
+                      Cash + EMI
+                    </TableHead>
+                    <TableHead className="h-8 px-2 text-right">Net</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(granularity === 'yearly'
+                    ? comparison.yearlyTimeline.map((r) => ({
+                        key: r.year,
+                        label: `Y${r.year}`,
+                        loanInvest: r.loanInvestValue,
+                        cashEmi: r.cashSavedEmiValue,
+                        net: r.netAdvantage,
+                      }))
+                    : comparison.monthlyTimeline.map((r) => ({
+                        key: r.month,
+                        label: `M${r.month}`,
+                        loanInvest: r.loanInvestValue,
+                        cashEmi: r.cashSavedEmiValue,
+                        net: r.netAdvantage,
+                      }))
+                  ).map((row) => (
+                    <TableRow key={row.key}>
+                      <TableCell className="px-2 py-1.5 font-medium whitespace-nowrap">
+                        {row.label}
+                      </TableCell>
+                      <TableCell className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">
+                        {formatCurrency(row.loanInvest)}
+                      </TableCell>
+                      <TableCell className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">
+                        {formatCurrency(row.cashEmi)}
+                      </TableCell>
+                      <TableCell
+                        className={`px-2 py-1.5 text-right font-medium tabular-nums whitespace-nowrap ${
+                          row.net >= 0
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-rose-600 dark:text-rose-400'
+                        }`}
+                      >
+                        {row.net > 0 ? '+' : ''}
+                        {formatCurrency(row.net)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+
+            {view === 'portfolio' && (
+              <Table className="text-xs">
+                <TableHeader className="sticky top-0 bg-card">
+                  <TableRow>
+                    <TableHead className="h-8 px-2">
+                      {granularity === 'yearly' ? 'Yr' : 'Mo'}
+                    </TableHead>
+                    <TableHead className="h-8 px-2 text-right">
+                      Invested
+                    </TableHead>
+                    <TableHead className="h-8 px-2 text-right">Gain</TableHead>
+                    <TableHead className="hidden h-8 px-2 text-right sm:table-cell">
+                      Tax
+                    </TableHead>
+                    <TableHead className="h-8 px-2 text-right">Value</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(granularity === 'yearly'
+                    ? portfolio.yearlyBreakdown.map((r) => ({
+                        key: r.year,
+                        label: `Y${r.year}`,
+                        invested: r.invested,
+                        gain: r.gain,
+                        tax: r.tax,
+                        value: r.value,
+                      }))
+                    : portfolio.monthlyBreakdown.map((r) => ({
+                        key: r.month,
+                        label: `M${r.month}`,
+                        invested: r.invested,
+                        gain: r.gain,
+                        tax: r.tax,
+                        value: r.value,
+                      }))
+                  ).map((row) => (
+                    <TableRow key={row.key}>
+                      <TableCell className="px-2 py-1.5 font-medium whitespace-nowrap">
+                        {row.label}
+                      </TableCell>
+                      <TableCell className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">
+                        {formatCurrency(row.invested)}
+                      </TableCell>
+                      <TableCell className="px-2 py-1.5 text-right text-emerald-600 tabular-nums whitespace-nowrap dark:text-emerald-400">
+                        +{formatCurrency(row.gain)}
+                      </TableCell>
+                      <TableCell className="hidden px-2 py-1.5 text-right text-rose-600 tabular-nums whitespace-nowrap sm:table-cell dark:text-rose-400">
+                        {formatCurrency(row.tax)}
+                      </TableCell>
+                      <TableCell className="px-2 py-1.5 text-right font-medium tabular-nums whitespace-nowrap">
+                        {formatCurrency(row.value)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+
+            {view === 'loan' && (
+              <Table className="text-xs">
+                <TableHeader className="sticky top-0 bg-card">
+                  <TableRow>
+                    <TableHead className="h-8 px-2">
+                      {granularity === 'yearly' ? 'Yr' : 'Mo'}
+                    </TableHead>
+                    <TableHead className="h-8 px-2 text-right">
+                      Principal
+                    </TableHead>
+                    <TableHead className="h-8 px-2 text-right">
+                      Interest
+                    </TableHead>
+                    <TableHead className="hidden h-8 px-2 text-right sm:table-cell">
+                      Outflow
+                    </TableHead>
+                    <TableHead className="h-8 px-2 text-right">
+                      Balance
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(granularity === 'yearly'
+                    ? loanSummary.yearlyBreakdown.map((r) => ({
+                        key: r.year,
+                        label: `Y${r.year}`,
+                        principal: r.principalPaid,
+                        interest: r.interestPaid,
+                        outflow: r.cumulativeOutflow,
+                        balance: r.remainingBalance,
+                      }))
+                    : loanSummary.monthlyBreakdown.map((r) => ({
+                        key: r.month,
+                        label: `M${r.month}`,
+                        principal: r.principalPaid,
+                        interest: r.interestPaid,
+                        outflow: r.cumulativeOutflow,
+                        balance: r.remainingBalance,
+                      }))
+                  ).map((row) => (
+                    <TableRow key={row.key}>
+                      <TableCell className="px-2 py-1.5 font-medium whitespace-nowrap">
+                        {row.label}
+                      </TableCell>
+                      <TableCell className="px-2 py-1.5 text-right text-emerald-600 tabular-nums whitespace-nowrap dark:text-emerald-400">
+                        {formatCurrency(row.principal)}
+                      </TableCell>
+                      <TableCell className="px-2 py-1.5 text-right text-rose-600 tabular-nums whitespace-nowrap dark:text-rose-400">
+                        {formatCurrency(row.interest)}
+                      </TableCell>
+                      <TableCell className="hidden px-2 py-1.5 text-right tabular-nums whitespace-nowrap sm:table-cell">
+                        {formatCurrency(row.outflow)}
+                      </TableCell>
+                      <TableCell className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">
+                        {formatCurrency(row.balance)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}

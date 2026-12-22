@@ -1,13 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Scale } from 'lucide-react'
-import { InvestmentBreakdown } from '@/components/InvestmentBreakdown'
+import { ComparisonHeroCard } from '@/components/ComparisonHeroCard'
 import { InvestmentForm } from '@/components/InvestmentForm'
-import { InvestmentHeroCard } from '@/components/InvestmentHeroCard'
-import { LoanBreakdown } from '@/components/LoanBreakdown'
 import { LoanForm } from '@/components/LoanForm'
-import { LoanHeroCard } from '@/components/LoanHeroCard'
 import { ThemeToggle } from '@/components/ThemeToggle'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { UnifiedBreakdown } from '@/components/UnifiedBreakdown'
+import { calculateComparison } from '@/lib/comparisonCalculator'
 import { calculatePortfolioSummary } from '@/lib/investmentCalculator'
 import {
   loadInvestmentPlan,
@@ -31,6 +29,10 @@ export function App() {
   const portfolioSummary = useMemo(
     () => calculatePortfolioSummary(plan),
     [plan],
+  )
+  const comparison = useMemo(
+    () => calculateComparison(inputs, loanSummary, plan, portfolioSummary),
+    [inputs, loanSummary, plan, portfolioSummary],
   )
 
   const handleLoanChange = (next: LoanInputs) => {
@@ -61,10 +63,11 @@ export function App() {
             </div>
             <div>
               <h1 className="text-base font-bold tracking-tight sm:text-lg">
-                Loan &amp; Investment Planner
+                Cash vs. Loan &amp; Investment
               </h1>
               <p className="hidden text-xs text-muted-foreground sm:block">
-                Loan EMI breakdown and multi-bucket investment plan.
+                Compare paying cash vs. taking a loan and investing across FD,
+                Bonds, SIP &amp; MF.
               </p>
             </div>
           </div>
@@ -72,56 +75,36 @@ export function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-3 py-3 sm:px-6 sm:py-5">
-        <Tabs defaultValue="loan" className="space-y-3 sm:space-y-4">
-          <TabsList className="grid w-full grid-cols-2 sm:w-fit">
-            <TabsTrigger value="loan">Loan &amp; EMI</TabsTrigger>
-            <TabsTrigger value="investment">Investment Plan</TabsTrigger>
-          </TabsList>
+      <main className="mx-auto max-w-5xl space-y-3 px-3 py-3 sm:space-y-4 sm:px-6 sm:py-5">
+        <ComparisonHeroCard
+          comparison={comparison}
+          loanSummary={loanSummary}
+          lumpSumAllocated={portfolioSummary.lumpSumAllocated}
+        />
 
-          <TabsContent value="loan" className="mt-0">
-            <div className="grid gap-3 sm:gap-4 lg:grid-cols-12 lg:items-start">
-              <div className="space-y-3 sm:space-y-4 lg:col-span-5">
-                <LoanHeroCard
-                  summary={loanSummary}
-                  tenureMonths={inputs.tenureMonths}
-                  interestRate={inputs.interestRate}
-                />
-                <LoanForm
-                  inputs={inputs}
-                  onChange={handleLoanChange}
-                  onReset={handleLoanReset}
-                />
-              </div>
+        <div className="grid gap-3 sm:gap-4 lg:grid-cols-12 lg:items-start">
+          <div className="space-y-3 sm:space-y-4 lg:col-span-5">
+            <LoanForm
+              inputs={inputs}
+              onChange={handleLoanChange}
+              onReset={handleLoanReset}
+            />
+            <InvestmentForm
+              plan={plan}
+              loanTenureMonths={inputs.tenureMonths}
+              onChange={handlePlanChange}
+              onReset={handlePlanReset}
+            />
+          </div>
 
-              <div className="lg:col-span-7">
-                <LoanBreakdown summary={loanSummary} />
-              </div>
-            </div>
-          </TabsContent>
-
-          <TabsContent value="investment" className="mt-0">
-            <div className="grid gap-3 sm:gap-4 lg:grid-cols-12 lg:items-start">
-              <div className="space-y-3 sm:space-y-4 lg:col-span-5">
-                <InvestmentHeroCard
-                  summary={portfolioSummary}
-                  tenureMonths={plan.tenureMonths}
-                  loanAmount={loanSummary.loanAmount}
-                />
-                <InvestmentForm
-                  plan={plan}
-                  loanTenureMonths={inputs.tenureMonths}
-                  onChange={handlePlanChange}
-                  onReset={handlePlanReset}
-                />
-              </div>
-
-              <div className="lg:col-span-7">
-                <InvestmentBreakdown summary={portfolioSummary} />
-              </div>
-            </div>
-          </TabsContent>
-        </Tabs>
+          <div className="lg:col-span-7">
+            <UnifiedBreakdown
+              comparison={comparison}
+              loanSummary={loanSummary}
+              portfolio={portfolioSummary}
+            />
+          </div>
+        </div>
       </main>
     </div>
   )
