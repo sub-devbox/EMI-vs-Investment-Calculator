@@ -56,6 +56,17 @@ const RETURN_PRESETS = [
   { label: 'Stocks 15%', rate: 15, taxMode: 'equity_auto' as TaxMode, taxRate: 12.5 },
 ] as const
 
+const TAX_MODE_LABELS: Record<TaxMode, string> = {
+  none: 'No Tax (0%)',
+  equity_auto: 'Equity / MF (Auto STCG/LTCG)',
+  equity_ltcg: 'Equity / MF (Auto STCG/LTCG)',
+  equity_stcg: 'Equity STCG (20%)',
+  fd_annual: 'FD (Annual Tax Drag)',
+  debt_redemption: 'Debt MF (Redemption Tax)',
+  debt_slab: 'FD (Annual Tax Drag)',
+  custom: 'Custom Tax Rate',
+}
+
 interface NumericFieldProps {
   id: string
   label: string
@@ -583,7 +594,9 @@ export function InputPanel({ scenario, onChange }: InputPanelProps) {
                 }}
               >
                 <SelectTrigger id={`${uid}-tax-mode`} className="h-10 w-full">
-                  <SelectValue />
+                  <SelectValue>
+                    {TAX_MODE_LABELS[scenario.investment.taxMode]}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">No Tax (0%)</SelectItem>

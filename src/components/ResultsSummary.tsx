@@ -23,9 +23,15 @@ import { formatCurrency } from '@/lib/format'
 
 interface ResultsSummaryProps {
   result: ComparisonResult
+  investmentLumpSum?: number
+  investmentSip?: number
 }
 
-export function ResultsSummary({ result }: ResultsSummaryProps) {
+export function ResultsSummary({
+  result,
+  investmentLumpSum,
+  investmentSip = 0,
+}: ResultsSummaryProps) {
   const {
     loan,
     investment,
@@ -37,6 +43,10 @@ export function ResultsSummary({ result }: ResultsSummaryProps) {
   } = result
 
   const absNet = formatCurrency(Math.abs(netProfit))
+  const uninvestedPrincipal =
+    investmentLumpSum !== undefined
+      ? Math.max(0, loan.loanPrincipal - investmentLumpSum)
+      : 0
 
   const verdictConfig =
     winner === 'loan_invest'
@@ -102,7 +112,9 @@ export function ResultsSummary({ result }: ResultsSummaryProps) {
           </CardTitle>
           <CardDescription className="flex flex-wrap items-center gap-1.5 pt-1 text-sm">
             <span>
-              Cash + Saved EMI SIP (Post-Tax):{' '}
+              {investmentSip > 0
+                ? 'Cash + Saved EMI & Matching SIP (Post-Tax): '
+                : 'Cash + Saved EMI SIP (Post-Tax): '}
               <strong className="font-medium text-foreground tabular-nums">
                 {formatCurrency(sipAlternativeValue)}
               </strong>
@@ -124,6 +136,38 @@ export function ResultsSummary({ result }: ResultsSummaryProps) {
           </CardDescription>
         </CardHeader>
       </Card>
+
+      {uninvestedPrincipal > 0 && (
+        <div
+          role="note"
+          className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div>
+            <p className="font-semibold">
+              Uninvested Loan Principal ({formatCurrency(uninvestedPrincipal)})
+            </p>
+            <p className="text-xs opacity-90">
+              You are investing{' '}
+              <strong className="tabular-nums">
+                {formatCurrency(investmentLumpSum ?? 0)}
+              </strong>{' '}
+              out of the{' '}
+              <strong className="tabular-nums">
+                {formatCurrency(loan.loanPrincipal)}
+              </strong>{' '}
+              financed amount. The remaining{' '}
+              <strong className="tabular-nums">
+                {formatCurrency(uninvestedPrincipal)}
+              </strong>{' '}
+              is assumed to earn 0% and is excluded from the investment total,
+              which skews the result toward Paying Cash. Enable{' '}
+              <strong>Match Loan → Amount</strong> for a full apples-to-apples
+              comparison.
+            </p>
+          </div>
+        </div>
+      )}
 
       {liquidity.breached && (
         <div

@@ -162,7 +162,19 @@ export function App() {
 
           <Separator className="print:hidden" />
 
-          <ResultsSummary result={comparison} />
+          <ResultsSummary
+            result={comparison}
+            investmentLumpSum={
+              scenario.investment.mode === 'sip'
+                ? 0
+                : scenario.investment.amount
+            }
+            investmentSip={
+              scenario.investment.mode === 'lumpsum'
+                ? 0
+                : scenario.investment.sipAmount
+            }
+          />
 
           <ComparisonCharts result={comparison} />
         </main>
