@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
-import { Scale } from 'lucide-react'
+import { FileSpreadsheet, FileText, Scale } from 'lucide-react'
 import { ComparisonHeroCard } from '@/components/ComparisonHeroCard'
 import { InvestmentForm } from '@/components/InvestmentForm'
 import { LoanForm } from '@/components/LoanForm'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { UnifiedBreakdown } from '@/components/UnifiedBreakdown'
+import { Button } from '@/components/ui/button'
 import { calculateComparison } from '@/lib/comparisonCalculator'
+import { exportToExcel, exportToPdf } from '@/lib/exportReport'
 import { calculatePortfolioSummary } from '@/lib/investmentCalculator'
 import {
   loadInvestmentPlan,
@@ -24,6 +26,7 @@ import {
 export function App() {
   const [inputs, setInputs] = useState<LoanInputs>(() => loadLoanInputs())
   const [plan, setPlan] = useState<InvestmentPlan>(() => loadInvestmentPlan())
+  const [exporting, setExporting] = useState<'pdf' | 'excel' | null>(null)
 
   const loanSummary = useMemo(() => calculateLoanSummary(inputs), [inputs])
   const syncedPlan = useMemo(
@@ -58,6 +61,38 @@ export function App() {
     setPlan(resetInvestmentPlan())
   }
 
+  const handleExportPdf = async () => {
+    if (exporting) return
+    setExporting('pdf')
+    try {
+      await exportToPdf({
+        inputs,
+        plan: syncedPlan,
+        loanSummary,
+        portfolio: portfolioSummary,
+        comparison,
+      })
+    } finally {
+      setExporting(null)
+    }
+  }
+
+  const handleExportExcel = async () => {
+    if (exporting) return
+    setExporting('excel')
+    try {
+      await exportToExcel({
+        inputs,
+        plan: syncedPlan,
+        loanSummary,
+        portfolio: portfolioSummary,
+        comparison,
+      })
+    } finally {
+      setExporting(null)
+    }
+  }
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b bg-card/60 backdrop-blur-sm">
@@ -76,7 +111,37 @@ export function App() {
               </p>
             </div>
           </div>
-          <ThemeToggle />
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={exporting !== null}
+              onClick={handleExportPdf}
+              aria-label="Export report as PDF"
+              className="h-8 gap-1.5 px-2.5 text-xs"
+            >
+              <FileText className="size-3.5" />
+              <span className="hidden sm:inline">
+                {exporting === 'pdf' ? 'Exporting…' : 'PDF'}
+              </span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={exporting !== null}
+              onClick={handleExportExcel}
+              aria-label="Export report as Excel"
+              className="h-8 gap-1.5 px-2.5 text-xs"
+            >
+              <FileSpreadsheet className="size-3.5" />
+              <span className="hidden sm:inline">
+                {exporting === 'excel' ? 'Exporting…' : 'Excel'}
+              </span>
+            </Button>
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 
