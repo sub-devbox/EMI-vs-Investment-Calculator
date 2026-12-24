@@ -109,4 +109,34 @@ describe('exportReport', () => {
     vi.doUnmock('jspdf')
     vi.doUnmock('jspdf-autotable')
   })
+
+  it('exports monthly rows in PDF when granularity is monthly', async () => {
+    const saveMock = vi.fn()
+    const autoTableMock = vi.fn()
+    vi.doMock('jspdf', () => ({
+      jsPDF: vi.fn(function MockJsPDF() {
+        return {
+          setFontSize: vi.fn(),
+          setTextColor: vi.fn(),
+          text: vi.fn(),
+          addPage: vi.fn(),
+          save: saveMock,
+        }
+      }),
+    }))
+    vi.doMock('jspdf-autotable', () => ({
+      default: autoTableMock,
+    }))
+
+    const data = buildSampleReportData()
+    await exportToPdf({ ...data, granularity: 'monthly' })
+
+    const compCall = autoTableMock.mock.calls[3][1]
+    expect(compCall.head[0][0]).toBe('Month')
+    expect(compCall.body).toHaveLength(data.comparison.monthlyTimeline.length)
+    expect(compCall.body[0][0]).toBe('M1')
+
+    vi.doUnmock('jspdf')
+    vi.doUnmock('jspdf-autotable')
+  })
 })

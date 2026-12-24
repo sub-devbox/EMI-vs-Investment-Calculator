@@ -7,7 +7,11 @@ import { ThemeToggle } from '@/components/ThemeToggle'
 import { UnifiedBreakdown } from '@/components/UnifiedBreakdown'
 import { Button } from '@/components/ui/button'
 import { calculateComparison } from '@/lib/comparisonCalculator'
-import { exportToExcel, exportToPdf } from '@/lib/exportReport'
+import {
+  exportToExcel,
+  exportToPdf,
+  type ExportGranularity,
+} from '@/lib/exportReport'
 import { calculatePortfolioSummary } from '@/lib/investmentCalculator'
 import {
   loadInvestmentPlan,
@@ -26,6 +30,7 @@ import {
 export function App() {
   const [inputs, setInputs] = useState<LoanInputs>(() => loadLoanInputs())
   const [plan, setPlan] = useState<InvestmentPlan>(() => loadInvestmentPlan())
+  const [granularity, setGranularity] = useState<ExportGranularity>('yearly')
   const [exporting, setExporting] = useState<'pdf' | 'excel' | null>(null)
 
   const loanSummary = useMemo(() => calculateLoanSummary(inputs), [inputs])
@@ -71,6 +76,7 @@ export function App() {
         loanSummary,
         portfolio: portfolioSummary,
         comparison,
+        granularity,
       })
     } finally {
       setExporting(null)
@@ -172,6 +178,8 @@ export function App() {
               comparison={comparison}
               loanSummary={loanSummary}
               portfolio={portfolioSummary}
+              granularity={granularity}
+              onGranularityChange={setGranularity}
             />
           </div>
         </div>

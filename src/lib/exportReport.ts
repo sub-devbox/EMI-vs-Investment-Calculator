@@ -4,12 +4,15 @@ import { BUCKET_META, type InvestmentPlan } from '@/lib/investmentStorage'
 import type { LoanSummary } from '@/lib/loanCalculator'
 import type { LoanInputs } from '@/lib/loanStorage'
 
+export type ExportGranularity = 'yearly' | 'monthly'
+
 export interface ExportReportData {
   inputs: LoanInputs
   plan: InvestmentPlan
   loanSummary: LoanSummary
   portfolio: PortfolioSummary
   comparison: ComparisonSummary
+  granularity?: ExportGranularity
 }
 
 export interface ExportSummaryData {
@@ -174,14 +177,19 @@ export async function exportToPdf(data: ExportReportData): Promise<void> {
     headStyles: { fillColor: [30, 41, 59] },
   })
 
+  const granularity: ExportGranularity = data.granularity ?? 'yearly'
+  const isMonthly = granularity === 'monthly'
+  const periodCol = isMonthly ? 'Month' : 'Year'
+  const granularityLabel = isMonthly ? 'Monthly' : 'Yearly'
+
   doc.addPage()
   doc.setFontSize(12)
-  doc.text('Comparison Schedule (Yearly)', 14, 15)
+  doc.text(`Comparison Schedule (${granularityLabel})`, 14, 15)
   autoTable(doc, {
     startY: 19,
     head: [
       [
-        'Year',
+        periodCol,
         'Loan Outflow',
         'Loan Cost',
         'Inv. Value',
@@ -189,14 +197,23 @@ export async function exportToPdf(data: ExportReportData): Promise<void> {
         'Net P/L',
       ],
     ],
-    body: data.comparison.yearlyTimeline.map((r) => [
-      `Y${r.year}`,
-      formatInrPlain(r.cumulativeLoanOutflow),
-      formatInrPlain(r.cumulativeLoanCost),
-      formatInrPlain(r.loanInvestValue),
-      formatInrPlain(r.investmentGain),
-      formatInrPlain(r.gainMinusLoanCost),
-    ]),
+    body: isMonthly
+      ? data.comparison.monthlyTimeline.map((r) => [
+          `M${r.month}`,
+          formatInrPlain(r.cumulativeLoanOutflow),
+          formatInrPlain(r.cumulativeLoanCost),
+          formatInrPlain(r.loanInvestValue),
+          formatInrPlain(r.investmentGain),
+          formatInrPlain(r.gainMinusLoanCost),
+        ])
+      : data.comparison.yearlyTimeline.map((r) => [
+          `Y${r.year}`,
+          formatInrPlain(r.cumulativeLoanOutflow),
+          formatInrPlain(r.cumulativeLoanCost),
+          formatInrPlain(r.loanInvestValue),
+          formatInrPlain(r.investmentGain),
+          formatInrPlain(r.gainMinusLoanCost),
+        ]),
     theme: 'striped',
     styles: { fontSize: 8, cellPadding: 2 },
     headStyles: { fillColor: [30, 41, 59] },
@@ -208,14 +225,22 @@ export async function exportToPdf(data: ExportReportData): Promise<void> {
 
   autoTable(doc, {
     startY: afterCompY + 8,
-    head: [['Year', 'Invested', 'Post-Tax Gain', 'Tax', 'Portfolio Value']],
-    body: data.portfolio.yearlyBreakdown.map((r) => [
-      `Y${r.year}`,
-      formatInrPlain(r.invested),
-      formatInrPlain(r.gain),
-      formatInrPlain(r.tax),
-      formatInrPlain(r.value),
-    ]),
+    head: [[periodCol, 'Invested', 'Post-Tax Gain', 'Tax', 'Portfolio Value']],
+    body: isMonthly
+      ? data.portfolio.monthlyBreakdown.map((r) => [
+          `M${r.month}`,
+          formatInrPlain(r.invested),
+          formatInrPlain(r.gain),
+          formatInrPlain(r.tax),
+          formatInrPlain(r.value),
+        ])
+      : data.portfolio.yearlyBreakdown.map((r) => [
+          `Y${r.year}`,
+          formatInrPlain(r.invested),
+          formatInrPlain(r.gain),
+          formatInrPlain(r.tax),
+          formatInrPlain(r.value),
+        ]),
     theme: 'striped',
     styles: { fontSize: 8, cellPadding: 2 },
     headStyles: { fillColor: [30, 41, 59] },
@@ -227,14 +252,22 @@ export async function exportToPdf(data: ExportReportData): Promise<void> {
 
   autoTable(doc, {
     startY: afterPortY + 8,
-    head: [['Year', 'Principal Paid', 'Interest Paid', 'Outflow', 'Balance']],
-    body: data.loanSummary.yearlyBreakdown.map((r) => [
-      `Y${r.year}`,
-      formatInrPlain(r.principalPaid),
-      formatInrPlain(r.interestPaid),
-      formatInrPlain(r.cumulativeOutflow),
-      formatInrPlain(r.remainingBalance),
-    ]),
+    head: [[periodCol, 'Principal Paid', 'Interest Paid', 'Outflow', 'Balance']],
+    body: isMonthly
+      ? data.loanSummary.monthlyBreakdown.map((r) => [
+          `M${r.month}`,
+          formatInrPlain(r.principalPaid),
+          formatInrPlain(r.interestPaid),
+          formatInrPlain(r.cumulativeOutflow),
+          formatInrPlain(r.remainingBalance),
+        ])
+      : data.loanSummary.yearlyBreakdown.map((r) => [
+          `Y${r.year}`,
+          formatInrPlain(r.principalPaid),
+          formatInrPlain(r.interestPaid),
+          formatInrPlain(r.cumulativeOutflow),
+          formatInrPlain(r.remainingBalance),
+        ]),
     theme: 'striped',
     styles: { fontSize: 8, cellPadding: 2 },
     headStyles: { fillColor: [30, 41, 59] },

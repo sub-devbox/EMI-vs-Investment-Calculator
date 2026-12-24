@@ -40,6 +40,8 @@ interface UnifiedBreakdownProps {
   comparison: ComparisonSummary
   loanSummary: LoanSummary
   portfolio: PortfolioSummary
+  granularity: 'yearly' | 'monthly'
+  onGranularityChange: (next: 'yearly' | 'monthly') => void
 }
 
 type ViewMode = 'comparison' | 'portfolio' | 'loan'
@@ -91,9 +93,10 @@ export function UnifiedBreakdown({
   comparison,
   loanSummary,
   portfolio,
+  granularity,
+  onGranularityChange,
 }: UnifiedBreakdownProps) {
   const [view, setView] = useState<ViewMode>('comparison')
-  const [granularity, setGranularity] = useState<'yearly' | 'monthly'>('yearly')
 
   const useMonthlyComparisonChart = comparison.yearlyTimeline.length <= 1
   const comparisonChartData = useMonthlyComparisonChart
@@ -435,7 +438,9 @@ export function UnifiedBreakdown({
           </CardTitle>
           <Tabs
             value={granularity}
-            onValueChange={(v) => setGranularity(v as 'yearly' | 'monthly')}
+            onValueChange={(v) =>
+              onGranularityChange(v as 'yearly' | 'monthly')
+            }
           >
             <TabsList className="h-7 p-0.5">
               <TabsTrigger value="yearly" className="h-6 px-2 text-xs">
