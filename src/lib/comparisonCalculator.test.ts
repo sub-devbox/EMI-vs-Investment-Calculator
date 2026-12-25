@@ -12,6 +12,7 @@ describe('calculateComparison', () => {
       downPayment: 0,
       tenureMonths: 60,
       interestRate: 9,
+      interestType: 'reducing',
       processingFee: 5_000,
     }
     const plan: InvestmentPlan = {
@@ -54,6 +55,7 @@ describe('calculateComparison', () => {
       downPayment: 0,
       tenureMonths: 60,
       interestRate: 12,
+      interestType: 'reducing',
       processingFee: 10_000,
     }
     const plan: InvestmentPlan = {
@@ -87,6 +89,7 @@ describe('calculateComparison', () => {
       downPayment: 0,
       tenureMonths: 36,
       interestRate: 9,
+      interestType: 'reducing',
       processingFee: 0,
     }
     const plan: InvestmentPlan = {
@@ -126,6 +129,7 @@ describe('calculateComparison', () => {
       downPayment: 0,
       tenureMonths: 60,
       interestRate: 9,
+      interestType: 'reducing',
       processingFee: 0,
     }
     const plan: InvestmentPlan = {

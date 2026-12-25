@@ -42,6 +42,7 @@ describe('loanStorage', () => {
       downPayment: 300_000,
       tenureMonths: 48,
       interestRate: 8.75,
+      interestType: 'flat' as const,
       processingFee: 10_000,
     }
     saveLoanInputs(custom)
@@ -67,6 +68,7 @@ describe('loanStorage', () => {
       downPayment: 500_000,
       tenureMonths: DEFAULT_LOAN_INPUTS.tenureMonths,
       interestRate: DEFAULT_LOAN_INPUTS.interestRate,
+      interestType: DEFAULT_LOAN_INPUTS.interestType,
       processingFee: 2_500,
     })
   })

@@ -34,13 +34,18 @@ export function calculateLoanSummary(inputs: LoanInputs): LoanSummary {
   const loanAmount = Math.max(0, purchasePrice - downPayment)
   const tenureMonths = Math.max(1, Math.round(inputs.tenureMonths))
   const interestRate = Math.max(0, inputs.interestRate)
+  const interestType = inputs.interestType ?? 'reducing'
   const processingFee = Math.max(0, inputs.processingFee)
 
   const monthlyRate = interestRate / (12 * 100)
+  const flatMonthlyPrincipal = loanAmount / tenureMonths
+  const flatMonthlyInterest = loanAmount * monthlyRate
 
   let emi = 0
   if (loanAmount > 0) {
-    if (monthlyRate === 0) {
+    if (interestType === 'flat') {
+      emi = flatMonthlyPrincipal + flatMonthlyInterest
+    } else if (monthlyRate === 0) {
       emi = loanAmount / tenureMonths
     } else {
       const factor = Math.pow(1 + monthlyRate, tenureMonths)
@@ -63,8 +68,16 @@ export function calculateLoanSummary(inputs: LoanInputs): LoanSummary {
     let interestPaid = 0
 
     if (balance > 0) {
-      interestPaid = monthlyRate === 0 ? 0 : balance * monthlyRate
-      principalPaid = Math.min(balance, emi - interestPaid)
+      if (interestType === 'flat') {
+        interestPaid = flatMonthlyInterest
+        principalPaid =
+          month === tenureMonths
+            ? balance
+            : Math.min(balance, flatMonthlyPrincipal)
+      } else {
+        interestPaid = monthlyRate === 0 ? 0 : balance * monthlyRate
+        principalPaid = Math.min(balance, emi - interestPaid)
+      }
       balance = Math.max(0, balance - principalPaid)
       emiPaid = emi
       cumulativeOutflow += emi

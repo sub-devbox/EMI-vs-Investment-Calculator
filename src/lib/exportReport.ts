@@ -84,7 +84,7 @@ export function buildExportSummaryRows(
     ['Down Payment', formatInrPlain(inputs.downPayment)],
     ['Loan Principal', formatInrPlain(loanSummary.loanAmount)],
     ['Tenure', `${inputs.tenureMonths} months (${(inputs.tenureMonths / 12).toFixed(2)} yrs)`],
-    ['Interest Rate (p.a.)', `${inputs.interestRate}%`],
+    ['Interest Rate (p.a.)', `${inputs.interestRate}% (${inputs.interestType === 'flat' ? 'Flat' : 'Reducing'})`],
     ['Processing Fee', formatInrPlain(inputs.processingFee)],
   ]
 

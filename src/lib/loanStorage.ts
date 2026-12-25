@@ -1,10 +1,13 @@
 export const LOAN_STORAGE_KEY = 'emi-calc:loan-inputs:v1'
 
+export type InterestType = 'reducing' | 'flat'
+
 export interface LoanInputs {
   purchasePrice: number
   downPayment: number
   tenureMonths: number
   interestRate: number
+  interestType: InterestType
   processingFee: number
 }
 
@@ -13,6 +16,7 @@ export const DEFAULT_LOAN_INPUTS: LoanInputs = {
   downPayment: 0,
   tenureMonths: 60,
   interestRate: 9.0,
+  interestType: 'reducing',
   processingFee: 5_000,
 }
 
@@ -47,6 +51,9 @@ export function sanitizeLoanInputs(raw: unknown): LoanInputs {
     ? obj.interestRate
     : DEFAULT_LOAN_INPUTS.interestRate
 
+  const interestType: InterestType =
+    obj.interestType === 'flat' ? 'flat' : 'reducing'
+
   const processingFee = isNonNegativeNumber(obj.processingFee)
     ? obj.processingFee
     : DEFAULT_LOAN_INPUTS.processingFee
@@ -56,6 +63,7 @@ export function sanitizeLoanInputs(raw: unknown): LoanInputs {
     downPayment,
     tenureMonths,
     interestRate,
+    interestType,
     processingFee,
   }
 }

@@ -19,7 +19,7 @@ import {
   formatCurrency,
   getCurrencySymbol,
 } from '@/lib/format'
-import type { LoanInputs } from '@/lib/loanStorage'
+import type { InterestType, LoanInputs } from '@/lib/loanStorage'
 
 interface LoanFormProps {
   inputs: LoanInputs
@@ -59,7 +59,8 @@ export function LoanForm({ inputs, onChange, onReset }: LoanFormProps) {
               <CardTitle className="text-sm font-semibold">Loan Inputs</CardTitle>
               <p className="truncate text-[11px] text-muted-foreground tabular-nums">
                 {formatCompactCurrency(loanPrincipal)} · {inputs.tenureMonths}m @{' '}
-                {inputs.interestRate}%
+                {inputs.interestRate}%{' '}
+                {inputs.interestType === 'flat' ? 'flat' : 'reducing'}
               </p>
             </div>
           </div>
@@ -163,11 +164,34 @@ export function LoanForm({ inputs, onChange, onReset }: LoanFormProps) {
 
               <NumericField
                 id={`${uid}-interest-rate`}
-                label="Interest (p.a.)"
+                label="Interest"
                 value={inputs.interestRate}
                 suffix="%"
                 max={50}
                 onCommit={(interestRate) => update({ interestRate })}
+                headerAction={
+                  <Tabs
+                    value={inputs.interestType}
+                    onValueChange={(v) =>
+                      update({ interestType: v as InterestType })
+                    }
+                  >
+                    <TabsList className="h-6 p-0.5">
+                      <TabsTrigger
+                        value="reducing"
+                        className="h-5 px-1.5 text-[11px]"
+                      >
+                        Reducing
+                      </TabsTrigger>
+                      <TabsTrigger
+                        value="flat"
+                        className="h-5 px-1.5 text-[11px]"
+                      >
+                        Flat
+                      </TabsTrigger>
+                    </TabsList>
+                  </Tabs>
+                }
               />
             </div>
           </CardContent>
