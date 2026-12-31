@@ -448,3 +448,177 @@ export async function exportToExcel(data: ExportReportData): Promise<void> {
 
   XLSX.writeFile(wb, `emi-vs-investment-report-${dateStamp}.xlsx`)
 }
+
+export interface DailyLoanExportData {
+  inputs: import('@/lib/dailyLoanStorage').DailyLoanInputs
+  summary: import('@/lib/dailyLoanCalculator').DailyLoanSummary
+  granularity?: 'weekly' | 'daily'
+}
+
+export async function exportDailyLoanToPdf(
+  data: DailyLoanExportData,
+): Promise<void> {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ])
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+  const dateStamp = getExportDateStamp()
+  const { inputs, summary } = data
+  const isDaily = data.granularity === 'daily'
+
+  doc.setFontSize(15)
+  doc.text('Daily Finance (Local Lending) Report', 14, 16)
+  doc.setFontSize(9)
+  doc.setTextColor(100)
+  doc.text(
+    `Generated ${dateStamp} | ${formatInrPlain(inputs.dailyCollection)}/day for ${inputs.collectionDays} days (7 days/wk)`,
+    14,
+    22,
+  )
+
+  autoTable(doc, {
+    startY: 27,
+    head: [['Metric', 'Value']],
+    body: [
+      ['Sanctioned Loan Amount', formatInrPlain(inputs.loanAmount)],
+      ['Upfront Deduction (Cut)', formatInrPlain(inputs.upfrontDeduction)],
+      ['Net Disbursed', formatInrPlain(summary.netDisbursed)],
+      ['Daily Collection (7 days/wk)', `${formatInrPlain(inputs.dailyCollection)}/day`],
+      ['Collection Tenure', `${inputs.collectionDays} days`],
+      ['Total Repayable', formatInrPlain(summary.totalRepayment)],
+      ['Total Interest / Cost', formatInrPlain(summary.totalCost)],
+      ['Flat Rate (Period)', `${summary.flatPeriodRatePercent.toFixed(2)}%`],
+      ['Effective APR (Daily Reducing)', `${summary.effectiveAprPercent.toFixed(2)}% p.a.`],
+    ],
+    theme: 'grid',
+    styles: { fontSize: 8.5, cellPadding: 2 },
+    headStyles: { fillColor: [30, 41, 59] },
+  })
+
+  const afterSummaryY =
+    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable
+      ?.finalY ?? 110
+
+  autoTable(doc, {
+    startY: afterSummaryY + 8,
+    head: [
+      [
+        isDaily ? 'Day' : 'Week',
+        'Collected',
+        'Principal',
+        'Interest',
+        'Balance',
+      ],
+    ],
+    body: isDaily
+      ? summary.dailyBreakdown.map((r) => [
+          `Day ${r.day}`,
+          formatInrPlain(r.collection),
+          formatInrPlain(r.principalPaid),
+          formatInrPlain(r.interestPaid),
+          formatInrPlain(r.remainingBalance),
+        ])
+      : summary.weeklyBreakdown.map((r) => [
+          `W${r.week} (${r.dayRange})`,
+          formatInrPlain(r.totalCollected),
+          formatInrPlain(r.principalPaid),
+          formatInrPlain(r.interestPaid),
+          formatInrPlain(r.remainingBalance),
+        ]),
+    theme: 'striped',
+    styles: { fontSize: 8, cellPadding: 2 },
+    headStyles: { fillColor: [30, 41, 59] },
+  })
+
+  doc.save(`daily-finance-report-${dateStamp}.pdf`)
+}
+
+export async function exportDailyLoanToExcel(
+  data: DailyLoanExportData,
+): Promise<void> {
+  const XLSX = await import('xlsx')
+  const wb = XLSX.utils.book_new()
+  const dateStamp = getExportDateStamp()
+  const { inputs, summary } = data
+
+  const appendSheet = (
+    name: string,
+    rows: Array<Array<string | number>>,
+    colWidths: number[],
+  ) => {
+    const ws = XLSX.utils.aoa_to_sheet(rows)
+    ws['!cols'] = colWidths.map((wch) => ({ wch }))
+    XLSX.utils.book_append_sheet(wb, ws, name)
+  }
+
+  appendSheet(
+    'Summary',
+    [
+      ['Daily Finance (Local Lending) Report'],
+      ['Generated On', dateStamp],
+      [],
+      ['Metric', 'Value'],
+      ['Sanctioned Loan Amount', round2(inputs.loanAmount)],
+      ['Upfront Deduction (Cut)', round2(inputs.upfrontDeduction)],
+      ['Net Disbursed', round2(summary.netDisbursed)],
+      ['Daily Collection (7 days/wk)', round2(inputs.dailyCollection)],
+      ['Collection Days', inputs.collectionDays],
+      ['Total Repayable', round2(summary.totalRepayment)],
+      ['Total Interest / Cost', round2(summary.totalCost)],
+      ['Flat Rate (% over period)', round2(summary.flatPeriodRatePercent)],
+      ['Effective APR (% p.a.)', round2(summary.effectiveAprPercent)],
+    ],
+    [30, 22],
+  )
+
+  appendSheet(
+    'Weekly Schedule',
+    [
+      [
+        'Week',
+        'Days',
+        'Collected',
+        'Principal Paid',
+        'Interest Paid',
+        'Cumulative Collected',
+        'Remaining Balance',
+      ],
+      ...summary.weeklyBreakdown.map((r) => [
+        r.week,
+        r.dayRange,
+        round2(r.totalCollected),
+        round2(r.principalPaid),
+        round2(r.interestPaid),
+        round2(r.cumulativeCollected),
+        round2(r.remainingBalance),
+      ]),
+    ],
+    [8, 14, 14, 16, 16, 20, 18],
+  )
+
+  appendSheet(
+    'Daily Schedule',
+    [
+      [
+        'Day',
+        'Collected',
+        'Principal Paid',
+        'Interest Paid',
+        'Cumulative Collected',
+        'Remaining Balance',
+      ],
+      ...summary.dailyBreakdown.map((r) => [
+        r.day,
+        round2(r.collection),
+        round2(r.principalPaid),
+        round2(r.interestPaid),
+        round2(r.cumulativeCollected),
+        round2(r.remainingBalance),
+      ]),
+    ],
+    [8, 14, 16, 16, 20, 18],
+  )
+
+  XLSX.writeFile(wb, `daily-finance-report-${dateStamp}.xlsx`)
+}

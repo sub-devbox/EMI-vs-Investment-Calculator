@@ -1,13 +1,29 @@
 import { useMemo, useState } from 'react'
-import { FileSpreadsheet, FileText, Scale } from 'lucide-react'
+import { FileSpreadsheet, FileText, HandCoins, Scale } from 'lucide-react'
 import { ComparisonHeroCard } from '@/components/ComparisonHeroCard'
+import {
+  DailyLoanBreakdown,
+  type DailyGranularity,
+} from '@/components/DailyLoanBreakdown'
+import { DailyLoanForm } from '@/components/DailyLoanForm'
+import { DailyLoanHeroCard } from '@/components/DailyLoanHeroCard'
 import { InvestmentForm } from '@/components/InvestmentForm'
 import { LoanForm } from '@/components/LoanForm'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { UnifiedBreakdown } from '@/components/UnifiedBreakdown'
 import { Button } from '@/components/ui/button'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { calculateComparison } from '@/lib/comparisonCalculator'
+import { calculateDailyLoanSummary } from '@/lib/dailyLoanCalculator'
 import {
+  loadDailyLoanInputs,
+  resetDailyLoanInputs,
+  saveDailyLoanInputs,
+  type DailyLoanInputs,
+} from '@/lib/dailyLoanStorage'
+import {
+  exportDailyLoanToExcel,
+  exportDailyLoanToPdf,
   exportToExcel,
   exportToPdf,
   type ExportGranularity,
@@ -27,13 +43,25 @@ import {
   type LoanInputs,
 } from '@/lib/loanStorage'
 
+type AppMode = 'emi_vs_investment' | 'daily_finance'
+
 export function App() {
+  const [appMode, setAppMode] = useState<AppMode>('emi_vs_investment')
   const [inputs, setInputs] = useState<LoanInputs>(() => loadLoanInputs())
   const [plan, setPlan] = useState<InvestmentPlan>(() => loadInvestmentPlan())
   const [granularity, setGranularity] = useState<ExportGranularity>('yearly')
+  const [dailyInputs, setDailyInputs] = useState<DailyLoanInputs>(() =>
+    loadDailyLoanInputs(),
+  )
+  const [dailyGranularity, setDailyGranularity] =
+    useState<DailyGranularity>('weekly')
   const [exporting, setExporting] = useState<'pdf' | 'excel' | null>(null)
 
   const loanSummary = useMemo(() => calculateLoanSummary(inputs), [inputs])
+  const dailySummary = useMemo(
+    () => calculateDailyLoanSummary(dailyInputs),
+    [dailyInputs],
+  )
   const syncedPlan = useMemo(
     () => ({ ...plan, tenureMonths: inputs.tenureMonths }),
     [plan, inputs.tenureMonths],
@@ -66,18 +94,35 @@ export function App() {
     setPlan(resetInvestmentPlan())
   }
 
+  const handleDailyChange = (next: DailyLoanInputs) => {
+    setDailyInputs(next)
+    saveDailyLoanInputs(next)
+  }
+
+  const handleDailyReset = () => {
+    setDailyInputs(resetDailyLoanInputs())
+  }
+
   const handleExportPdf = async () => {
     if (exporting) return
     setExporting('pdf')
     try {
-      await exportToPdf({
-        inputs,
-        plan: syncedPlan,
-        loanSummary,
-        portfolio: portfolioSummary,
-        comparison,
-        granularity,
-      })
+      if (appMode === 'daily_finance') {
+        await exportDailyLoanToPdf({
+          inputs: dailyInputs,
+          summary: dailySummary,
+          granularity: dailyGranularity,
+        })
+      } else {
+        await exportToPdf({
+          inputs,
+          plan: syncedPlan,
+          loanSummary,
+          portfolio: portfolioSummary,
+          comparison,
+          granularity,
+        })
+      }
     } finally {
       setExporting(null)
     }
@@ -87,13 +132,21 @@ export function App() {
     if (exporting) return
     setExporting('excel')
     try {
-      await exportToExcel({
-        inputs,
-        plan: syncedPlan,
-        loanSummary,
-        portfolio: portfolioSummary,
-        comparison,
-      })
+      if (appMode === 'daily_finance') {
+        await exportDailyLoanToExcel({
+          inputs: dailyInputs,
+          summary: dailySummary,
+          granularity: dailyGranularity,
+        })
+      } else {
+        await exportToExcel({
+          inputs,
+          plan: syncedPlan,
+          loanSummary,
+          portfolio: portfolioSummary,
+          comparison,
+        })
+      }
     } finally {
       setExporting(null)
     }
@@ -152,37 +205,80 @@ export function App() {
       </header>
 
       <main className="mx-auto max-w-5xl space-y-3 px-3 py-3 sm:space-y-4 sm:px-6 sm:py-5">
-        <ComparisonHeroCard
-          comparison={comparison}
-          loanSummary={loanSummary}
-          lumpSumAllocated={portfolioSummary.lumpSumAllocated}
-          monthlySipTotal={portfolioSummary.monthlySipTotal}
-        />
+        <Tabs
+          value={appMode}
+          onValueChange={(v) => setAppMode(v as AppMode)}
+          className="w-full"
+        >
+          <TabsList className="grid w-full max-w-md grid-cols-2">
+            <TabsTrigger value="emi_vs_investment" className="gap-1.5 text-xs sm:text-sm">
+              <Scale className="size-3.5" />
+              EMI vs. Investment
+            </TabsTrigger>
+            <TabsTrigger value="daily_finance" className="gap-1.5 text-xs sm:text-sm">
+              <HandCoins className="size-3.5" />
+              Daily Finance
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
 
-        <div className="grid gap-3 sm:gap-4 lg:grid-cols-12 lg:items-start">
-          <div className="space-y-3 sm:space-y-4 lg:col-span-5">
-            <LoanForm
-              inputs={inputs}
-              onChange={handleLoanChange}
-              onReset={handleLoanReset}
-            />
-            <InvestmentForm
-              plan={syncedPlan}
-              onChange={handlePlanChange}
-              onReset={handlePlanReset}
-            />
-          </div>
-
-          <div className="lg:col-span-7">
-            <UnifiedBreakdown
+        {appMode === 'emi_vs_investment' ? (
+          <>
+            <ComparisonHeroCard
               comparison={comparison}
               loanSummary={loanSummary}
-              portfolio={portfolioSummary}
-              granularity={granularity}
-              onGranularityChange={setGranularity}
+              lumpSumAllocated={portfolioSummary.lumpSumAllocated}
+              monthlySipTotal={portfolioSummary.monthlySipTotal}
             />
-          </div>
-        </div>
+
+            <div className="grid gap-3 sm:gap-4 lg:grid-cols-12 lg:items-start">
+              <div className="space-y-3 sm:space-y-4 lg:col-span-5">
+                <LoanForm
+                  inputs={inputs}
+                  onChange={handleLoanChange}
+                  onReset={handleLoanReset}
+                />
+                <InvestmentForm
+                  plan={syncedPlan}
+                  onChange={handlePlanChange}
+                  onReset={handlePlanReset}
+                />
+              </div>
+
+              <div className="lg:col-span-7">
+                <UnifiedBreakdown
+                  comparison={comparison}
+                  loanSummary={loanSummary}
+                  portfolio={portfolioSummary}
+                  granularity={granularity}
+                  onGranularityChange={setGranularity}
+                />
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <DailyLoanHeroCard summary={dailySummary} />
+
+            <div className="grid gap-3 sm:gap-4 lg:grid-cols-12 lg:items-start">
+              <div className="lg:col-span-5">
+                <DailyLoanForm
+                  inputs={dailyInputs}
+                  onChange={handleDailyChange}
+                  onReset={handleDailyReset}
+                />
+              </div>
+
+              <div className="lg:col-span-7">
+                <DailyLoanBreakdown
+                  summary={dailySummary}
+                  granularity={dailyGranularity}
+                  onGranularityChange={setDailyGranularity}
+                />
+              </div>
+            </div>
+          </>
+        )}
       </main>
     </div>
   )
