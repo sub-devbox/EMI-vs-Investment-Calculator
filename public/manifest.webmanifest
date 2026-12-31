@@ -2,16 +2,29 @@
   "name": "Cash vs. Loan & Investment Calculator",
   "short_name": "EMI vs Invest",
   "description": "Compare paying cash vs. taking a loan and investing across FD, Bonds, SIP & MF, plus Daily Finance.",
-  "start_url": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#171717",
   "icons": [
     {
-      "src": "/favicon.svg",
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
