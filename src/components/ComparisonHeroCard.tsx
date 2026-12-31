@@ -125,26 +125,41 @@ export function ComparisonHeroCard({
             monthlySipTotal > 0 ? 'grid-cols-3' : 'grid-cols-1'
           }`}
         >
-          <div>
+          <div className="min-w-0">
             <p className="text-[11px] text-muted-foreground">Monthly EMI</p>
             <p className="text-xs font-semibold text-rose-600 tabular-nums sm:text-sm dark:text-rose-400">
-              {formatCurrency(loanSummary.emi)}/mo
+              <span className="sm:hidden">
+                {formatCompactCurrency(loanSummary.emi)}/mo
+              </span>
+              <span className="hidden sm:inline">
+                {formatCurrency(loanSummary.emi)}/mo
+              </span>
             </p>
           </div>
           {monthlySipTotal > 0 && (
             <>
-              <div>
+              <div className="min-w-0">
                 <p className="text-[11px] text-muted-foreground">Monthly SIP</p>
                 <p className="text-xs font-semibold text-emerald-600 tabular-nums sm:text-sm dark:text-emerald-400">
-                  {formatCurrency(monthlySipTotal)}/mo
+                  <span className="sm:hidden">
+                    {formatCompactCurrency(monthlySipTotal)}/mo
+                  </span>
+                  <span className="hidden sm:inline">
+                    {formatCurrency(monthlySipTotal)}/mo
+                  </span>
                 </p>
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-[11px] text-muted-foreground">
                   Total Monthly
                 </p>
                 <p className="text-xs font-semibold tabular-nums sm:text-sm">
-                  {formatCurrency(loanSummary.emi + monthlySipTotal)}/mo
+                  <span className="sm:hidden">
+                    {formatCompactCurrency(loanSummary.emi + monthlySipTotal)}/mo
+                  </span>
+                  <span className="hidden sm:inline">
+                    {formatCurrency(loanSummary.emi + monthlySipTotal)}/mo
+                  </span>
                 </p>
               </div>
             </>

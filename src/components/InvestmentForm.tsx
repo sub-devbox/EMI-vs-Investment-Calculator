@@ -129,7 +129,7 @@ export function InvestmentForm({
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
                       <Label
                         htmlFor={`${uid}-${bucket.type}-toggle`}
                         className="cursor-pointer text-xs font-semibold"

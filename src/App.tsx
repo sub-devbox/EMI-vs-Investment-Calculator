@@ -232,7 +232,7 @@ export function App() {
             />
 
             <div className="grid gap-3 sm:gap-4 lg:grid-cols-12 lg:items-start">
-              <div className="space-y-3 sm:space-y-4 lg:col-span-5">
+              <div className="min-w-0 space-y-3 sm:space-y-4 lg:col-span-5">
                 <LoanForm
                   inputs={inputs}
                   onChange={handleLoanChange}
@@ -245,7 +245,7 @@ export function App() {
                 />
               </div>
 
-              <div className="lg:col-span-7">
+              <div className="min-w-0 lg:col-span-7">
                 <UnifiedBreakdown
                   comparison={comparison}
                   loanSummary={loanSummary}
@@ -261,7 +261,7 @@ export function App() {
             <DailyLoanHeroCard summary={dailySummary} />
 
             <div className="grid gap-3 sm:gap-4 lg:grid-cols-12 lg:items-start">
-              <div className="lg:col-span-5">
+              <div className="min-w-0 lg:col-span-5">
                 <DailyLoanForm
                   inputs={dailyInputs}
                   onChange={handleDailyChange}
@@ -269,7 +269,7 @@ export function App() {
                 />
               </div>
 
-              <div className="lg:col-span-7">
+              <div className="min-w-0 lg:col-span-7">
                 <DailyLoanBreakdown
                   summary={dailySummary}
                   granularity={dailyGranularity}
