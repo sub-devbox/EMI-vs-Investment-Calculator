@@ -162,11 +162,10 @@ export function App() {
             </div>
             <div className="min-w-0">
               <h1 className="truncate text-base font-bold tracking-tight sm:text-lg">
-                Cash vs. Loan &amp; Investment
+                Smart Loan &amp; Finance
               </h1>
               <p className="hidden text-xs text-muted-foreground sm:block">
-                Compare paying cash vs. taking a loan and investing across FD,
-                Bonds, SIP &amp; MF.
+                EMI vs. Investment planner &amp; Daily Finance calculator.
               </p>
             </div>
           </div>

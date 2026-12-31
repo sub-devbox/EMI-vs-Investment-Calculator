@@ -1,7 +1,7 @@
 {
-  "name": "Cash vs. Loan & Investment Calculator",
-  "short_name": "EMI vs Invest",
-  "description": "Compare paying cash vs. taking a loan and investing across FD, Bonds, SIP & MF, plus Daily Finance.",
+  "name": "Smart Loan & Finance",
+  "short_name": "Loan & Finance",
+  "description": "EMI vs. Investment planner & Daily Finance calculator.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
