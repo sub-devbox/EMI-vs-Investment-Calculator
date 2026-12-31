@@ -72,7 +72,7 @@ export function LoanForm({ inputs, onChange, onReset }: LoanFormProps) {
                 variant="ghost"
                 size="xs"
                 onClick={onReset}
-                className="h-7 gap-1 px-2 text-xs"
+                className="h-9 gap-1 px-2.5 text-xs sm:h-7 sm:px-2"
               >
                 <RotateCcw className="size-3" />
                 Reset
@@ -85,7 +85,7 @@ export function LoanForm({ inputs, onChange, onReset }: LoanFormProps) {
                   variant="ghost"
                   size="icon-xs"
                   aria-label={open ? 'Collapse loan inputs' : 'Expand loan inputs'}
-                  className="size-7"
+                  className="size-9 sm:size-7"
                 />
               }
             >
@@ -138,6 +138,7 @@ export function LoanForm({ inputs, onChange, onReset }: LoanFormProps) {
                 min={tenureUnit === 'years' ? 0.08 : 1}
                 max={tenureUnit === 'years' ? 40 : 480}
                 integerOnly={tenureUnit === 'months'}
+                className="col-span-2 sm:col-span-1"
                 onCommit={(val) => {
                   const tenureMonths =
                     tenureUnit === 'years'
@@ -150,11 +151,17 @@ export function LoanForm({ inputs, onChange, onReset }: LoanFormProps) {
                     value={tenureUnit}
                     onValueChange={(v) => setTenureUnit(v as TenureUnit)}
                   >
-                    <TabsList className="h-6 p-0.5">
-                      <TabsTrigger value="years" className="h-5 px-1.5 text-[11px]">
+                    <TabsList className="h-7 p-0.5 sm:h-6">
+                      <TabsTrigger
+                        value="years"
+                        className="h-6 px-2 text-xs sm:h-5 sm:px-1.5 sm:text-[11px]"
+                      >
                         Yrs
                       </TabsTrigger>
-                      <TabsTrigger value="months" className="h-5 px-1.5 text-[11px]">
+                      <TabsTrigger
+                        value="months"
+                        className="h-6 px-2 text-xs sm:h-5 sm:px-1.5 sm:text-[11px]"
+                      >
                         Mos
                       </TabsTrigger>
                     </TabsList>
@@ -168,6 +175,7 @@ export function LoanForm({ inputs, onChange, onReset }: LoanFormProps) {
                 value={inputs.interestRate}
                 suffix="%"
                 max={50}
+                className="col-span-2 sm:col-span-1"
                 onCommit={(interestRate) => update({ interestRate })}
                 headerAction={
                   <Tabs
@@ -176,16 +184,16 @@ export function LoanForm({ inputs, onChange, onReset }: LoanFormProps) {
                       update({ interestType: v as InterestType })
                     }
                   >
-                    <TabsList className="h-6 p-0.5">
+                    <TabsList className="h-7 p-0.5 sm:h-6">
                       <TabsTrigger
                         value="reducing"
-                        className="h-5 px-1.5 text-[11px]"
+                        className="h-6 px-2 text-xs sm:h-5 sm:px-1.5 sm:text-[11px]"
                       >
                         Reducing
                       </TabsTrigger>
                       <TabsTrigger
                         value="flat"
-                        className="h-5 px-1.5 text-[11px]"
+                        className="h-6 px-2 text-xs sm:h-5 sm:px-1.5 sm:text-[11px]"
                       >
                         Flat
                       </TabsTrigger>

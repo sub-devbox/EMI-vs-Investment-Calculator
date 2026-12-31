@@ -109,7 +109,7 @@ export function NumericField({
   }
 
   return (
-    <div className={`space-y-1 ${className}`}>
+    <div className={`min-w-0 space-y-1 ${className}`}>
       <div className="flex min-h-6 items-center justify-between gap-1.5">
         <Label
           htmlFor={id}
@@ -121,7 +121,7 @@ export function NumericField({
       </div>
       <div className="relative flex items-center">
         {prefix && (
-          <span className="pointer-events-none absolute left-2.5 text-xs font-medium text-muted-foreground">
+          <span className="pointer-events-none absolute left-3 text-sm font-medium text-muted-foreground sm:left-2.5 sm:text-xs">
             {prefix}
           </span>
         )}
@@ -131,15 +131,17 @@ export function NumericField({
           name={id}
           type="text"
           disabled={disabled}
+          autoComplete="off"
+          enterKeyHint="done"
           inputMode={integerOnly ? 'numeric' : 'decimal'}
           value={displayValue}
           onFocus={handleFocus}
           onChange={handleChange}
           onBlur={handleBlur}
-          className={`h-9 text-sm font-medium tabular-nums ${prefix ? 'pl-6' : ''} ${suffix ? 'pr-7' : ''}`}
+          className={`h-11 text-base font-medium tabular-nums sm:h-9 sm:text-sm ${prefix ? 'pl-7 sm:pl-6' : ''} ${suffix ? 'pr-8 sm:pr-7' : ''}`}
         />
         {suffix && (
-          <span className="pointer-events-none absolute right-2.5 text-xs font-medium text-muted-foreground">
+          <span className="pointer-events-none absolute right-3 text-sm font-medium text-muted-foreground sm:right-2.5 sm:text-xs">
             {suffix}
           </span>
         )}

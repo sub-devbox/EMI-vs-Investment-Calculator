@@ -85,7 +85,7 @@ export function InvestmentForm({
                 variant="ghost"
                 size="xs"
                 onClick={onReset}
-                className="h-7 gap-1 px-2 text-xs"
+                className="h-9 gap-1 px-2.5 text-xs sm:h-7 sm:px-2"
               >
                 <RotateCcw className="size-3" />
                 Reset
@@ -102,7 +102,7 @@ export function InvestmentForm({
                       ? 'Collapse investment allocations'
                       : 'Expand investment allocations'
                   }
-                  className="size-7"
+                  className="size-9 sm:size-7"
                 />
               }
             >
@@ -144,7 +144,6 @@ export function InvestmentForm({
                     </div>
                     <Switch
                       id={`${uid}-${bucket.type}-toggle`}
-                      size="sm"
                       checked={bucket.enabled}
                       onCheckedChange={(enabled) =>
                         updateBucket(bucket.type, { enabled })

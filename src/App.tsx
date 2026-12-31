@@ -153,15 +153,15 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b bg-card/60 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-3 py-2.5 sm:px-6 sm:py-3">
-          <div className="flex items-center gap-2.5">
+    <div className="min-h-dvh bg-background text-foreground">
+      <header className="border-b bg-card/60 pt-[env(safe-area-inset-top,0px)] backdrop-blur-sm">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
               <Scale className="size-4" />
             </div>
-            <div>
-              <h1 className="text-base font-bold tracking-tight sm:text-lg">
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-bold tracking-tight sm:text-lg">
                 Cash vs. Loan &amp; Investment
               </h1>
               <p className="hidden text-xs text-muted-foreground sm:block">
@@ -170,7 +170,7 @@ export function App() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <Button
               type="button"
               variant="outline"
@@ -178,9 +178,9 @@ export function App() {
               disabled={exporting !== null}
               onClick={handleExportPdf}
               aria-label="Export report as PDF"
-              className="h-8 gap-1.5 px-2.5 text-xs"
+              className="h-10 min-w-10 gap-1.5 px-2.5 text-xs sm:h-8 sm:min-w-0"
             >
-              <FileText className="size-3.5" />
+              <FileText className="size-4 sm:size-3.5" />
               <span className="hidden sm:inline">
                 {exporting === 'pdf' ? 'Exporting…' : 'PDF'}
               </span>
@@ -192,9 +192,9 @@ export function App() {
               disabled={exporting !== null}
               onClick={handleExportExcel}
               aria-label="Export report as Excel"
-              className="h-8 gap-1.5 px-2.5 text-xs"
+              className="h-10 min-w-10 gap-1.5 px-2.5 text-xs sm:h-8 sm:min-w-0"
             >
-              <FileSpreadsheet className="size-3.5" />
+              <FileSpreadsheet className="size-4 sm:size-3.5" />
               <span className="hidden sm:inline">
                 {exporting === 'excel' ? 'Exporting…' : 'Excel'}
               </span>
@@ -204,13 +204,13 @@ export function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-3 px-3 py-3 sm:space-y-4 sm:px-6 sm:py-5">
+      <main className="mx-auto max-w-5xl space-y-3 px-3 pt-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))] sm:space-y-4 sm:px-6 sm:py-5">
         <Tabs
           value={appMode}
           onValueChange={(v) => setAppMode(v as AppMode)}
           className="w-full"
         >
-          <TabsList className="grid w-full max-w-md grid-cols-2">
+          <TabsList className="grid h-11 w-full max-w-md grid-cols-2 sm:h-9">
             <TabsTrigger value="emi_vs_investment" className="gap-1.5 text-xs sm:text-sm">
               <Scale className="size-3.5" />
               EMI vs. Investment

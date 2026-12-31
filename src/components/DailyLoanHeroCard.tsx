@@ -47,9 +47,9 @@ export function DailyLoanHeroCard({ summary }: DailyLoanHeroCardProps) {
             Effective APR: {effectiveAprPercent.toFixed(1)}% p.a.
           </span>
         </div>
-        <CardTitle className="flex items-center gap-1.5 pt-1 text-xl font-bold tracking-tight tabular-nums sm:text-2xl">
+        <CardTitle className="flex items-center gap-1.5 pt-1 text-lg font-bold tracking-tight tabular-nums sm:text-2xl">
           <CalendarClock className="size-4 shrink-0 text-primary" />
-          <span>
+          <span className="min-w-0">
             {formatCurrency(dailyCollection)}/day for {collectionDays} days
           </span>
         </CardTitle>

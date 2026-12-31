@@ -75,7 +75,7 @@ export function DailyLoanForm({
                 variant="ghost"
                 size="xs"
                 onClick={onReset}
-                className="h-7 gap-1 px-2 text-xs"
+                className="h-9 gap-1 px-2.5 text-xs sm:h-7 sm:px-2"
               >
                 <RotateCcw className="size-3" />
                 Reset
@@ -92,7 +92,7 @@ export function DailyLoanForm({
                       ? 'Collapse daily finance inputs'
                       : 'Expand daily finance inputs'
                   }
-                  className="size-7"
+                  className="size-9 sm:size-7"
                 />
               }
             >
@@ -153,7 +153,7 @@ export function DailyLoanForm({
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-1.5">
               <span className="text-[11px] text-muted-foreground">
                 Quick days:
               </span>
@@ -164,7 +164,7 @@ export function DailyLoanForm({
                   variant={inputs.collectionDays === days ? 'default' : 'outline'}
                   size="xs"
                   onClick={() => update({ collectionDays: days })}
-                  className="h-6 px-2 text-[11px] tabular-nums"
+                  className="h-9 px-3 text-xs tabular-nums sm:h-7 sm:px-2 sm:text-[11px]"
                 >
                   {days}d
                 </Button>

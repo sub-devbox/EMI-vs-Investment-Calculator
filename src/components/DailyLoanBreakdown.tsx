@@ -83,6 +83,7 @@ export function DailyLoanBreakdown({
           </span>
         </CardHeader>
         <CardContent className="px-2 sm:px-4">
+          <div className="touch-pan-y">
           <ChartContainer config={chartConfig} className="h-[220px] w-full">
             <AreaChart
               data={chartData}
@@ -93,6 +94,7 @@ export function DailyLoanBreakdown({
                 dataKey="label"
                 tickLine={false}
                 axisLine={false}
+                minTickGap={18}
                 fontSize={11}
               />
               <YAxis
@@ -149,6 +151,7 @@ export function DailyLoanBreakdown({
               />
             </AreaChart>
           </ChartContainer>
+          </div>
         </CardContent>
       </Card>
 
@@ -161,81 +164,91 @@ export function DailyLoanBreakdown({
             value={granularity}
             onValueChange={(v) => setGranularity(v as DailyGranularity)}
           >
-            <TabsList className="h-7 p-0.5">
-              <TabsTrigger value="weekly" className="h-6 px-2 text-xs">
+            <TabsList className="h-9 p-0.5 sm:h-7">
+              <TabsTrigger value="weekly" className="h-8 px-2.5 text-xs sm:h-6 sm:px-2">
                 Weekly
               </TabsTrigger>
-              <TabsTrigger value="daily" className="h-6 px-2 text-xs">
+              <TabsTrigger value="daily" className="h-8 px-2.5 text-xs sm:h-6 sm:px-2">
                 Daily
               </TabsTrigger>
             </TabsList>
           </Tabs>
         </CardHeader>
 
-        <CardContent className="px-0 sm:px-2">
-          <div className="max-h-[340px] overflow-auto">
-            <Table>
-              <TableHeader className="sticky top-0 bg-card">
-                <TableRow>
-                  <TableHead className="text-xs">
-                    {granularity === 'weekly' ? 'Week' : 'Day'}
-                  </TableHead>
-                  <TableHead className="text-right text-xs">
-                    Collected
-                  </TableHead>
-                  <TableHead className="text-right text-xs">
-                    Principal
-                  </TableHead>
-                  <TableHead className="text-right text-xs">Interest</TableHead>
-                  <TableHead className="text-right text-xs">Balance</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {granularity === 'weekly'
-                  ? summary.weeklyBreakdown.map((row) => (
-                      <TableRow key={row.week}>
-                        <TableCell className="text-xs font-medium tabular-nums">
-                          W{row.week}{' '}
-                          <span className="text-[10px] text-muted-foreground">
-                            ({row.dayRange})
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-right text-xs tabular-nums">
-                          {formatCurrency(row.totalCollected)}
-                        </TableCell>
-                        <TableCell className="text-right text-xs tabular-nums">
-                          {formatCurrency(row.principalPaid)}
-                        </TableCell>
-                        <TableCell className="text-right text-xs text-rose-600 tabular-nums dark:text-rose-400">
-                          {formatCurrency(row.interestPaid)}
-                        </TableCell>
-                        <TableCell className="text-right text-xs font-medium tabular-nums">
-                          {formatCurrency(row.remainingBalance)}
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  : summary.dailyBreakdown.map((row) => (
-                      <TableRow key={row.day}>
-                        <TableCell className="text-xs font-medium tabular-nums">
-                          Day {row.day}
-                        </TableCell>
-                        <TableCell className="text-right text-xs tabular-nums">
-                          {formatCurrency(row.collection)}
-                        </TableCell>
-                        <TableCell className="text-right text-xs tabular-nums">
-                          {formatCurrency(row.principalPaid)}
-                        </TableCell>
-                        <TableCell className="text-right text-xs text-rose-600 tabular-nums dark:text-rose-400">
-                          {formatCurrency(row.interestPaid)}
-                        </TableCell>
-                        <TableCell className="text-right text-xs font-medium tabular-nums">
-                          {formatCurrency(row.remainingBalance)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-              </TableBody>
-            </Table>
-          </div>
+        <CardContent className="px-3 sm:px-4">
+          <Table
+            className="text-xs"
+            containerClassName="max-h-[55dvh] sm:max-h-[340px] overflow-auto overscroll-x-contain rounded-md border"
+            containerProps={{
+              tabIndex: 0,
+              role: 'region',
+              'aria-label': 'Daily collection schedule',
+            }}
+          >
+            <TableHeader className="sticky top-0 z-20 bg-card">
+              <TableRow>
+                <TableHead className="sticky left-0 z-30 h-9 bg-card px-2 text-xs sm:h-8">
+                  {granularity === 'weekly' ? 'Week' : 'Day'}
+                </TableHead>
+                <TableHead className="h-9 px-2 text-right text-xs whitespace-nowrap sm:h-8">
+                  Collected
+                </TableHead>
+                <TableHead className="h-9 px-2 text-right text-xs whitespace-nowrap sm:h-8">
+                  Principal
+                </TableHead>
+                <TableHead className="h-9 px-2 text-right text-xs whitespace-nowrap sm:h-8">
+                  Interest
+                </TableHead>
+                <TableHead className="h-9 px-2 text-right text-xs whitespace-nowrap sm:h-8">
+                  Balance
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {granularity === 'weekly'
+                ? summary.weeklyBreakdown.map((row) => (
+                    <TableRow key={row.week}>
+                      <TableCell className="sticky left-0 z-10 bg-card px-2 py-2 text-xs font-medium tabular-nums whitespace-nowrap sm:py-1.5">
+                        W{row.week}{' '}
+                        <span className="text-[10px] text-muted-foreground">
+                          ({row.dayRange})
+                        </span>
+                      </TableCell>
+                      <TableCell className="px-2 py-2 text-right text-xs tabular-nums whitespace-nowrap sm:py-1.5">
+                        {formatCurrency(row.totalCollected)}
+                      </TableCell>
+                      <TableCell className="px-2 py-2 text-right text-xs tabular-nums whitespace-nowrap sm:py-1.5">
+                        {formatCurrency(row.principalPaid)}
+                      </TableCell>
+                      <TableCell className="px-2 py-2 text-right text-xs text-rose-600 tabular-nums whitespace-nowrap sm:py-1.5 dark:text-rose-400">
+                        {formatCurrency(row.interestPaid)}
+                      </TableCell>
+                      <TableCell className="px-2 py-2 text-right text-xs font-medium tabular-nums whitespace-nowrap sm:py-1.5">
+                        {formatCurrency(row.remainingBalance)}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                : summary.dailyBreakdown.map((row) => (
+                    <TableRow key={row.day}>
+                      <TableCell className="sticky left-0 z-10 bg-card px-2 py-2 text-xs font-medium tabular-nums whitespace-nowrap sm:py-1.5">
+                        Day {row.day}
+                      </TableCell>
+                      <TableCell className="px-2 py-2 text-right text-xs tabular-nums whitespace-nowrap sm:py-1.5">
+                        {formatCurrency(row.collection)}
+                      </TableCell>
+                      <TableCell className="px-2 py-2 text-right text-xs tabular-nums whitespace-nowrap sm:py-1.5">
+                        {formatCurrency(row.principalPaid)}
+                      </TableCell>
+                      <TableCell className="px-2 py-2 text-right text-xs text-rose-600 tabular-nums whitespace-nowrap sm:py-1.5 dark:text-rose-400">
+                        {formatCurrency(row.interestPaid)}
+                      </TableCell>
+                      <TableCell className="px-2 py-2 text-right text-xs font-medium tabular-nums whitespace-nowrap sm:py-1.5">
+                        {formatCurrency(row.remainingBalance)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
     </div>

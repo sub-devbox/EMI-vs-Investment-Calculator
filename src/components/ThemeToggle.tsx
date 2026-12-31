@@ -25,6 +25,10 @@ function applyScheme(stored: StoredScheme, systemIsDark: boolean): void {
   }
   const resolvedDark = stored ? stored === 'dark' : systemIsDark
   document.documentElement.classList.toggle('dark', resolvedDark)
+  const themeMeta = document.querySelector('meta[name="theme-color"]')
+  if (themeMeta) {
+    themeMeta.setAttribute('content', resolvedDark ? '#171717' : '#ffffff')
+  }
 }
 
 export function ThemeToggle() {
@@ -79,6 +83,7 @@ export function ThemeToggle() {
       onClick={handleToggle}
       aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
       title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+      className="size-10 sm:size-9"
     >
       {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
     </Button>

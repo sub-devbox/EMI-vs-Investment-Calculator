@@ -158,14 +158,14 @@ export function UnifiedBreakdown({
                   : 'Yearly Principal vs. Interest'}
           </CardTitle>
           <Tabs value={view} onValueChange={(v) => setView(v as ViewMode)}>
-            <TabsList className="h-7 p-0.5">
-              <TabsTrigger value="comparison" className="h-6 px-2 text-xs">
+            <TabsList className="h-9 p-0.5 sm:h-7">
+              <TabsTrigger value="comparison" className="h-8 px-2.5 text-xs sm:h-6 sm:px-2">
                 Compare
               </TabsTrigger>
-              <TabsTrigger value="portfolio" className="h-6 px-2 text-xs">
+              <TabsTrigger value="portfolio" className="h-8 px-2.5 text-xs sm:h-6 sm:px-2">
                 Portfolio
               </TabsTrigger>
-              <TabsTrigger value="loan" className="h-6 px-2 text-xs">
+              <TabsTrigger value="loan" className="h-8 px-2.5 text-xs sm:h-6 sm:px-2">
                 Loan
               </TabsTrigger>
             </TabsList>
@@ -174,6 +174,7 @@ export function UnifiedBreakdown({
 
         <CardContent className="px-2 sm:px-4">
           {view === 'comparison' && (
+            <div className="touch-pan-y">
             <ChartContainer
               config={comparisonConfig}
               className="h-52 w-full sm:h-60"
@@ -188,6 +189,7 @@ export function UnifiedBreakdown({
                   tickLine={false}
                   axisLine={false}
                   tickMargin={6}
+                  minTickGap={18}
                   tick={{ fontSize: 11 }}
                 />
                 <YAxis
@@ -232,9 +234,11 @@ export function UnifiedBreakdown({
                 />
               </AreaChart>
             </ChartContainer>
+            </div>
           )}
 
           {view === 'portfolio' && useMonthlyPortfolioChart && (
+            <div className="touch-pan-y">
             <ChartContainer
               config={{
                 totalValue: { label: 'Portfolio Value', color: 'var(--chart-1)' },
@@ -253,6 +257,7 @@ export function UnifiedBreakdown({
                   tickLine={false}
                   axisLine={false}
                   tickMargin={6}
+                  minTickGap={18}
                   tick={{ fontSize: 11 }}
                 />
                 <YAxis
@@ -303,9 +308,11 @@ export function UnifiedBreakdown({
                 />
               </LineChart>
             </ChartContainer>
+            </div>
           )}
 
           {view === 'portfolio' && !useMonthlyPortfolioChart && (
+            <div className="touch-pan-y">
             <ChartContainer
               config={portfolioConfig}
               className="h-52 w-full sm:h-60"
@@ -320,6 +327,7 @@ export function UnifiedBreakdown({
                   tickLine={false}
                   axisLine={false}
                   tickMargin={6}
+                  minTickGap={18}
                   tick={{ fontSize: 11 }}
                 />
                 <YAxis
@@ -371,9 +379,11 @@ export function UnifiedBreakdown({
                 />
               </LineChart>
             </ChartContainer>
+            </div>
           )}
 
           {view === 'loan' && (
+            <div className="touch-pan-y">
             <ChartContainer
               config={loanConfig}
               className="h-52 w-full sm:h-60"
@@ -388,6 +398,7 @@ export function UnifiedBreakdown({
                   tickLine={false}
                   axisLine={false}
                   tickMargin={6}
+                  minTickGap={18}
                   tick={{ fontSize: 11 }}
                 />
                 <YAxis
@@ -423,6 +434,7 @@ export function UnifiedBreakdown({
                 />
               </LineChart>
             </ChartContainer>
+            </div>
           )}
         </CardContent>
       </Card>
@@ -442,11 +454,11 @@ export function UnifiedBreakdown({
               onGranularityChange(v as 'yearly' | 'monthly')
             }
           >
-            <TabsList className="h-7 p-0.5">
-              <TabsTrigger value="yearly" className="h-6 px-2 text-xs">
+            <TabsList className="h-9 p-0.5 sm:h-7">
+              <TabsTrigger value="yearly" className="h-8 px-2.5 text-xs sm:h-6 sm:px-2">
                 Yearly
               </TabsTrigger>
-              <TabsTrigger value="monthly" className="h-6 px-2 text-xs">
+              <TabsTrigger value="monthly" className="h-8 px-2.5 text-xs sm:h-6 sm:px-2">
                 Monthly
               </TabsTrigger>
             </TabsList>
@@ -454,19 +466,21 @@ export function UnifiedBreakdown({
         </CardHeader>
 
         <CardContent className="px-3 sm:px-4">
-          <div
-            tabIndex={0}
-            role="region"
-            aria-label="Financial breakdown schedule"
-            className="max-h-72 overflow-auto rounded-md border"
-          >
-            {view === 'comparison' && (
-              <Table className="text-xs">
-                <TableHeader className="sticky top-0 bg-card">
-                  <TableRow>
-                    <TableHead className="h-8 px-2">
-                      {granularity === 'yearly' ? 'Yr' : 'Mo'}
-                    </TableHead>
+          {view === 'comparison' && (
+            <Table
+              className="text-xs"
+              containerClassName="max-h-[55dvh] sm:max-h-80 overflow-auto overscroll-x-contain rounded-md border"
+              containerProps={{
+                tabIndex: 0,
+                role: 'region',
+                'aria-label': 'Comparison schedule',
+              }}
+            >
+              <TableHeader className="sticky top-0 z-20 bg-card">
+                <TableRow>
+                  <TableHead className="sticky left-0 z-30 h-9 bg-card px-2 sm:h-8">
+                    {granularity === 'yearly' ? 'Yr' : 'Mo'}
+                  </TableHead>
                     <TableHead className="h-8 px-2 text-right whitespace-nowrap">
                       Loan Outflow
                     </TableHead>
@@ -506,7 +520,7 @@ export function UnifiedBreakdown({
                       }))
                   ).map((row) => (
                     <TableRow key={row.key}>
-                      <TableCell className="px-2 py-1.5 font-medium whitespace-nowrap">
+                      <TableCell className="sticky left-0 z-10 bg-card px-2 py-2 font-medium whitespace-nowrap sm:py-1.5">
                         {row.label}
                       </TableCell>
                       <TableCell className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">
@@ -538,10 +552,18 @@ export function UnifiedBreakdown({
             )}
 
             {view === 'portfolio' && (
-              <Table className="text-xs">
-                <TableHeader className="sticky top-0 bg-card">
+              <Table
+                className="text-xs"
+                containerClassName="max-h-[55dvh] sm:max-h-80 overflow-auto overscroll-x-contain rounded-md border"
+                containerProps={{
+                  tabIndex: 0,
+                  role: 'region',
+                  'aria-label': 'Post-tax portfolio schedule',
+                }}
+              >
+                <TableHeader className="sticky top-0 z-20 bg-card">
                   <TableRow>
-                    <TableHead className="h-8 px-2">
+                    <TableHead className="sticky left-0 z-30 h-9 bg-card px-2 sm:h-8">
                       {granularity === 'yearly' ? 'Yr' : 'Mo'}
                     </TableHead>
                     <TableHead className="h-8 px-2 text-right">
@@ -574,7 +596,7 @@ export function UnifiedBreakdown({
                       }))
                   ).map((row) => (
                     <TableRow key={row.key}>
-                      <TableCell className="px-2 py-1.5 font-medium whitespace-nowrap">
+                      <TableCell className="sticky left-0 z-10 bg-card px-2 py-2 font-medium whitespace-nowrap sm:py-1.5">
                         {row.label}
                       </TableCell>
                       <TableCell className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">
@@ -596,10 +618,18 @@ export function UnifiedBreakdown({
             )}
 
             {view === 'loan' && (
-              <Table className="text-xs">
-                <TableHeader className="sticky top-0 bg-card">
+              <Table
+                className="text-xs"
+                containerClassName="max-h-[55dvh] sm:max-h-80 overflow-auto overscroll-x-contain rounded-md border"
+                containerProps={{
+                  tabIndex: 0,
+                  role: 'region',
+                  'aria-label': 'Loan amortization schedule',
+                }}
+              >
+                <TableHeader className="sticky top-0 z-20 bg-card">
                   <TableRow>
-                    <TableHead className="h-8 px-2">
+                    <TableHead className="sticky left-0 z-30 h-9 bg-card px-2 sm:h-8">
                       {granularity === 'yearly' ? 'Yr' : 'Mo'}
                     </TableHead>
                     <TableHead className="h-8 px-2 text-right">
@@ -636,7 +666,7 @@ export function UnifiedBreakdown({
                       }))
                   ).map((row) => (
                     <TableRow key={row.key}>
-                      <TableCell className="px-2 py-1.5 font-medium whitespace-nowrap">
+                      <TableCell className="sticky left-0 z-10 bg-card px-2 py-2 font-medium whitespace-nowrap sm:py-1.5">
                         {row.label}
                       </TableCell>
                       <TableCell className="px-2 py-1.5 text-right text-emerald-600 tabular-nums whitespace-nowrap dark:text-emerald-400">
@@ -656,7 +686,6 @@ export function UnifiedBreakdown({
                 </TableBody>
               </Table>
             )}
-          </div>
         </CardContent>
       </Card>
     </div>

@@ -113,9 +113,9 @@ export function ComparisonHeroCard({
             Eff. post-tax return: {effectivePostTaxAnnualRate.toFixed(1)}% p.a.
           </span>
         </div>
-        <CardTitle className="flex items-center gap-1.5 pt-1 text-xl font-bold tracking-tight tabular-nums sm:text-2xl">
+        <CardTitle className="flex items-center gap-1.5 pt-1 text-lg font-bold tracking-tight tabular-nums sm:text-2xl">
           {config.icon}
-          <span>{config.headline}</span>
+          <span className="min-w-0">{config.headline}</span>
         </CardTitle>
       </CardHeader>
 
@@ -152,7 +152,7 @@ export function ComparisonHeroCard({
         </div>
 
         <div className="grid grid-cols-3 gap-2 border-t pt-2.5">
-          <div>
+          <div className="min-w-0">
             <p className="text-[11px] text-muted-foreground">
               Loan Cost (Int+Fee)
             </p>
